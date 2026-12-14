@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Supreme Balance</string>
+    <string name="title_activity_main">Supreme Balance</string>
+    <string name="package_name">com.supremebalance.game</string>
+    <string name="custom_url_scheme">com.supremebalance.game</string>
+
+    <!-- The live AdMob app ID. Debug builds use Google's test ID: see src/debug/res/values/admob.xml -->
+    <string name="admob_app_id">ca-app-pub-8116907708532452~6079872232</string>
+</resources>

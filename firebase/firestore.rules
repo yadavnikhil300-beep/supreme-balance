@@ -1,0 +1,87 @@
+rules_version = '2';
+
+// Paste into Firebase console > Firestore > Rules, or run: firebase deploy --only firestore:rules
+//
+//   config/app                        switches, public to read
+//   coupons/{id}                      what the store shows: never contains the code
+//   coupon_codes/{id}                 code and link, readable only after redeeming that coupon
+//   users/{uid}                       last_coupon_claimed_at, last_coupon_id
+//   users/{uid}/redemptions/{id}      one per redeemed coupon
+//   admins/{uid}                      created by hand in the console; nobody can write it from outside
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
+    }
+    function config() {
+      return get(/databases/$(db)/documents/config/app).data;
+    }
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+    }
+
+    match /config/app {
+      allow get: if true;
+      allow write: if isAdmin()
+        && request.resource.data.ADS_ENABLED is bool
+        && request.resource.data.COUPONS_LIVE is bool
+        && request.resource.data.COUPON_COOLDOWN_SECONDS is int
+        && request.resource.data.COUPON_COOLDOWN_SECONDS >= 0
+        && request.resource.data.COUPON_COOLDOWN_SECONDS <= 2592000;
+    }
+
+    match /coupons/{id} {
+      allow read: if isAdmin() || (resource.data.active == true && config().COUPONS_LIVE == true);
+      allow write: if isAdmin();
+    }
+
+    match /coupon_codes/{id} {
+      allow read, write: if isAdmin();
+      allow get: if request.auth != null
+        && exists(/databases/$(db)/documents/users/$(request.auth.uid)/redemptions/$(id));
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+
+      // The cooldown. request.time is Google's clock, so the phone's date is irrelevant.
+      // This document can't be deleted or written any other way, so the wait can't be reset.
+      allow create: if isOwner(uid) && validClaim(uid);
+      allow update: if isOwner(uid) && validClaim(uid)
+        && request.time >= resource.data.last_coupon_claimed_at
+                           + duration.value(config().COUPON_COOLDOWN_SECONDS, 's');
+
+      function validClaim(uid) {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['last_coupon_claimed_at', 'last_coupon_id'])
+          && d.last_coupon_claimed_at == request.time
+          && d.last_coupon_id is string
+          && getAfter(/databases/$(db)/documents/users/$(uid)/redemptions/$(d.last_coupon_id)).data.claimed_at == request.time;
+      }
+
+      match /redemptions/{couponId} {
+        allow get, list: if isOwner(uid);
+        // Only together with the users/{uid} write above, in one atomic commit.
+        allow create: if isOwner(uid)
+          && config().COUPONS_LIVE == true
+          && request.resource.data.keys().hasOnly(['claimed_at', 'coin_cost'])
+          && request.resource.data.claimed_at == request.time
+          && couponIsOpen(couponId)
+          && getAfter(/databases/$(db)/documents/users/$(uid)).data.last_coupon_id == couponId
+          && getAfter(/databases/$(db)/documents/users/$(uid)).data.last_coupon_claimed_at == request.time;
+      }
+
+      function couponIsOpen(couponId) {
+        let c = get(/databases/$(db)/documents/coupons/$(couponId)).data;
+        return c.active == true
+          && c.coin_cost == request.resource.data.coin_cost
+          && (c.expires_at == null || c.expires_at > request.time);
+      }
+    }
+  }
+}

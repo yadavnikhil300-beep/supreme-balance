@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supreme Balance Admin</title>
+<style>
+  :root { --ink: #16302f; --dim: #58706e; --line: #cfdad6; --bg: #eef3f0; --card: #fff; --accent: #0f6b5f; --gold: #b27a12; --bad: #b3372b; color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; padding: 24px 16px 64px; }
+  main { max-width: 1080px; margin: auto; display: grid; gap: 20px; }
+  h1 { font-size: 24px; font-weight: 600; } h2 { font-size: 18px; font-weight: 600; }
+  .bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 16px; }
+  #login { max-width: 400px; margin: 8vh auto 0; width: 100%; }
+  label { display: grid; gap: 4px; font-size: 14px; color: var(--dim); }
+  input, textarea { font: inherit; color: var(--ink); padding: 9px 11px; border: 1px solid #a9bbb5; border-radius: 6px; background: #fff; width: 100%; }
+  textarea { resize: vertical; min-height: 64px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid #a9bbb5; background: #fff; color: var(--ink); cursor: pointer; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.bad { color: var(--bad); } button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid #7cc4b6; outline-offset: 1px; }
+  .switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .switch { display: flex; gap: 12px; align-items: flex-start; color: var(--ink); font-size: 16px; }
+  .switch input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+  small { display: block; color: var(--dim); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .wide { grid-column: 1 / -1; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 780px; }
+  th { text-align: left; font-weight: 600; font-size: 14px; color: var(--dim); } th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num { font-variant-numeric: tabular-nums; } td:last-child { white-space: nowrap; text-align: right; } td button { padding: 5px 10px; margin-left: 4px; }
+  code { font: 14px Consolas, monospace; overflow-wrap: anywhere; }
+  .tag { font-weight: 600; } .tag.on { color: var(--accent); } .tag.off { color: var(--gold); } .tag.old { color: var(--bad); }
+  #status { position: sticky; top: 8px; z-index: 2; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: #fff; white-space: pre-line; }
+  #status.bad { background: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><h1>Supreme Balance Admin</h1><button id="signOut" hidden>Sign out</button></div>
+  <div id="status" role="status" hidden></div>
+
+  <section id="setup" hidden>
+    <h2>Connect Firebase first</h2>
+    <p>Fill in <code>projectId</code> and <code>apiKey</code> in <code>src/app-config.js</code>, then reload this page. The steps are in <code>GO_LIVE_CHECKLIST.md</code>, part A.</p>
+  </section>
+
+  <form id="login" hidden><section>
+    <h2>Sign in</h2>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="main">Sign in</button>
+  </section></form>
+
+  <div id="app" style="display:grid;gap:20px" hidden>
+    <section>
+      <h2>Go-live controls</h2>
+      <form id="flags" style="display:grid;gap:16px">
+        <div class="switches">
+          <label class="switch"><input type="checkbox" id="ads"><span>ADS_ENABLED<small>Off: no ad is ever requested and ad perks are free.</small></span></label>
+          <label class="switch"><input type="checkbox" id="live"><span>COUPONS_LIVE<small>Off: players see “Coming Soon”.</small></span></label>
+          <label>COUPON_COOLDOWN_HOURS<input id="hours" type="number" min="0" max="720" step="any" required><small>Wait between two coupons for one player. Default 3.</small></label>
+        </div>
+        <div><button class="main">Save and push live</button></div>
+      </form>
+    </section>
+
+    <section>
+      <div class="bar"><h2>Coupons <span id="count"></span></h2><div><button id="sync">Sync Coupons from Website</button> <button id="add" class="main">Add coupon</button></div></div>
+      <form id="edit" class="grid" hidden>
+        <h2 class="wide" id="editTitle"></h2>
+        <label>Brand name<input name="brand" maxlength="80" required></label>
+        <label>Offer title<input name="title" maxlength="140" required></label>
+        <label>Coupon code<input name="code" maxlength="120" required></label>
+        <label>Coin cost<input name="coin_cost" type="number" min="1" step="1" value="250" required><small>150 to 400 is about 10 to 25 levels of play.</small></label>
+        <label>Affiliate link<input name="affiliate_url" type="url" placeholder="https://"></label>
+        <label>Expiry date<input name="expires_at" type="date"><small>Valid to the end of that day. Empty: no end date.</small></label>
+        <label class="wide">Description<textarea name="description" maxlength="400"></textarea></label>
+        <label class="wide">Minimum order and terms<textarea name="terms" maxlength="400"></textarea></label>
+        <label class="switch wide"><input type="checkbox" name="active"><span>Show in the game</span></label>
+        <div class="wide"><button class="main">Save coupon</button> <button type="button" id="cancel">Cancel</button></div>
+      </form>
+      <div class="table"><table>
+        <thead><tr><th>Brand</th><th>Offer</th><th>Code</th><th>Coins</th><th>Expires</th><th>State</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="none" hidden>No coupons yet. Add one, or sync them from your website.</p>
+    </section>
+  </div>
+</main>
+<script src="/src/app-config.js"></script>
+<script src="/src/firebase-rest.js"></script>
+<script src="/admin-portal/hosts.js"></script>
+<script src="/admin-portal/coupons.js"></script>
+<script src="/admin-portal/portal.js"></script>
+</body>
+</html>

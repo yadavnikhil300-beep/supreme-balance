@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#132a30">
+<title>SUPREME BALANCE</title>
+<style>
+  /* 1rem = 16 logical px on the 450-wide stage; JS keeps the root font-size in step with the canvas. */
+  :root {
+    --ink: #10252b;
+    --paper: #f4ead6;
+    --paper-dim: rgba(244, 234, 214, .74);
+    --gold: #f0c057;
+    --line: rgba(244, 234, 214, .24);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0b181c; overscroll-behavior: none; }
+  body {
+    display: grid; place-items: center;
+    color: var(--paper);
+    font-family: Optima, Candara, "Noto Sans", "Segoe UI", sans-serif;
+    font-variant-numeric: lining-nums;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [hidden] { display: none !important; }
+  #stage { position: relative; overflow: hidden; background: var(--ink); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: .16rem solid var(--gold); outline-offset: .16rem; }
+  .btn {
+    min-height: 3.5rem; padding: 0 1.6rem; border-radius: 1.75rem;
+    border: .09rem solid var(--line); background: rgba(12, 28, 33, .58);
+    font-size: 1.15rem; transition: transform .15s, background .15s;
+  }
+  .btn.primary { background: var(--gold); color: #2b1d05; border-color: transparent; font-weight: 700; }
+  .btn:active, .icon:active { transform: scale(.96); }
+  .icon {
+    width: 3.4rem; height: 3.4rem; border-radius: 50%; flex: none;
+    display: grid; place-items: center; background: rgba(12, 28, 33, .74);
+  }
+  .icon svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Title */
+  #home { position: absolute; inset: 0; pointer-events: none; text-align: center; }
+  #home h1 { position: absolute; top: 9%; left: 0; right: 0; font-size: 3.1rem; font-weight: 400; line-height: 1.05; text-wrap: balance; }
+  #home p { position: absolute; top: calc(9% + 7.2rem); left: 0; right: 0; font-size: 1.15rem; color: var(--paper-dim); }
+  #home .actions { position: absolute; bottom: max(2.4rem, env(safe-area-inset-bottom)); left: 2.2rem; right: 2.2rem; display: grid; gap: .8rem; pointer-events: auto; grid-template-columns: 1fr 1fr; }
+  #home .actions .btn:not(.primary) { background: rgba(12, 28, 33, .84); }
+  #home .actions .btn { padding: 0 .6rem; line-height: 1.15; }
+  #home .primary { grid-column: 1 / -1; }
+  #home small { display: block; font-size: .95rem; color: var(--paper-dim); }
+  #home .coins { position: absolute; top: max(.9rem, env(safe-area-inset-top)); right: .9rem; }
+
+  /* Coins */
+  .coins { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 1rem; background: rgba(12, 28, 33, .5); font-size: 1.05rem; font-variant-numeric: lining-nums tabular-nums; }
+  .coin { width: 1.05em; height: 1.05em; flex: none; fill: var(--gold); fill-rule: evenodd; }
+  .primary .coin { fill: currentColor; }
+  #hud .side { display: grid; grid-template-columns: 100%; justify-items: end; gap: .45rem; width: 3.4rem; }
+  #hud .side.left { justify-items: start; }
+  #homeSettings { position: absolute; top: max(.9rem, env(safe-area-inset-top)); left: .9rem; pointer-events: auto; }
+  #hud .side .coins { white-space: nowrap; text-shadow: none; }
+
+  /* Boosters */
+  #boosters {
+    position: absolute; left: 1.2rem; right: 1.2rem; bottom: max(1.2rem, env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; transition: opacity .25s;
+  }
+  #boosters[inert] { opacity: .4; }
+  #stage:has(.panel:not([hidden]), #failed:not([hidden])) #boosters { opacity: 0; }
+  /* Mission failed: a popup in the middle. The dimmed area lets taps through to the header buttons. */
+  #failed { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 15, 18, .55); pointer-events: none; }
+  #failed .card { pointer-events: auto; width: calc(100% - 5rem); padding: 1.7rem 1.5rem 1rem; border-radius: 1.6rem; background: #10262d; text-align: center; display: grid; gap: .7rem; animation: pop .35s cubic-bezier(.3, 1.4, .5, 1); }
+  #failed h3 { font-size: 2rem; font-weight: 400; color: #ff9c86; }
+  #failed p { color: var(--paper-dim); font-size: 1.1rem; line-height: 1.4; white-space: pre-line; margin-bottom: .4rem; text-wrap: balance; }
+  #failed .btn { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+  #failed .btn svg:not(.coin) { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #failed .quiet { border: 0; background: none; color: var(--paper-dim); min-height: 3rem; }
+  .boost { position: relative; height: 4.1rem; border-radius: 1.1rem; background: rgba(12, 28, 33, .82); font-size: 1rem; display: grid; justify-items: center; align-content: center; gap: .2rem; padding: 0; }
+  .boost svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .boost b { position: absolute; top: -.4rem; right: -.2rem; min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem; border-radius: .75rem; background: var(--paper); color: #10252b; font-size: .95rem; line-height: 1.5rem; }
+  .boost b.empty { background: var(--gold); }
+  .boost[aria-pressed=true] { background: var(--gold); color: #2b1d05; }
+  .boost[aria-pressed=true] svg { stroke: #2b1d05; }
+
+  /* Refill sheet and test ad */
+  .scrim { position: absolute; inset: 0; background: rgba(6, 15, 18, .6); display: flex; align-items: flex-end; }
+  .sheet { width: 100%; text-align: center; padding: 1.6rem 1.5rem max(1.5rem, env(safe-area-inset-bottom)); background: #10262d; border-radius: 1.6rem 1.6rem 0 0; display: grid; gap: .8rem; animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+  .sheet h3 { font-size: 1.5rem; font-weight: 400; }
+  .sheet p { color: var(--paper-dim); font-size: 1.05rem; margin-bottom: .4rem; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn .coin { vertical-align: -.14em; }
+  #settings .sheet { gap: 1.1rem; text-align: left; }
+  #settings h3, #settings .btn { text-align: center; }
+  .set-row { display: grid; gap: .5rem; font-size: 1.1rem; }
+  .set-row > div { display: flex; justify-content: space-between; color: var(--paper); }
+  .set-row output { color: var(--paper-dim); font-variant-numeric: lining-nums tabular-nums; }
+  .seg { display: grid !important; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+  .seg button, #buzz { min-height: 3.2rem; border-radius: .9rem; background: rgba(244, 234, 214, .1); font-size: 1.1rem; font-variant-numeric: lining-nums; }
+  .seg button[aria-pressed=true], #buzz[aria-checked=true] { background: var(--gold); color: #2b1d05; font-weight: 700; }
+  #buzz { width: 5rem; }
+  .set-row.line { display: flex; justify-content: space-between; align-items: center; }
+  input[type=range] { width: 100%; height: 2.4rem; margin: 0; accent-color: var(--gold); touch-action: pan-x; }
+  #testAd { align-items: center; background: #0a1518; }
+  #testAd .sheet { background: none; animation: none; }
+
+  /* In-game header */
+  #hud { position: absolute; top: max(.9rem, env(safe-area-inset-top)); left: .9rem; right: .9rem; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; text-align: center; text-shadow: 0 .06rem .5rem rgba(0, 0, 0, .45); }
+  #hud button { pointer-events: auto; }
+  #hud h2 { font-size: 1.6rem; font-weight: 400; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; }
+  #legend { font-size: 1rem; margin-top: .25rem; }
+  #legend { white-space: nowrap; }
+  #legend span + span { margin-left: .7rem; }
+  #legend i.iron { background: #59637a; box-shadow: 0 0 0 .09rem #dbe3f0; }
+  #legend i.hollow { background: none; border: .1rem dashed #fff; }
+  #legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--gold); margin-right: .4rem; }
+  .stars { color: rgba(244, 234, 214, .28); }
+  .stars b { color: var(--gold); font-weight: 400; }
+  #hud .stars { font-size: 1.1rem; min-height: 1.4rem; }
+  #hint {
+    position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 24rem;
+    bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 5.2rem); padding: .7rem 1.3rem; border-radius: 1.4rem; background: rgba(12, 28, 33, .82);
+    text-align: center; font-size: 1.2rem; line-height: 1.35; text-wrap: balance; pointer-events: none;
+  }
+  #hint:empty { opacity: 0; }
+
+  /* Result */
+  .panel {
+    position: absolute; left: 0; right: 0; bottom: 0; text-align: center;
+    padding: 1.3rem 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+    background: rgba(12, 28, 33, .9); border-radius: 1.6rem 1.6rem 0 0;
+    animation: rise .4s cubic-bezier(.2, .8, .2, 1);
+  }
+  .panel .stars { font-size: 2.7rem; line-height: 1; }
+  .panel .stars b { display: inline-block; animation: pop .4s both cubic-bezier(.3, 1.6, .5, 1); }
+  .panel .stars b:nth-child(2) { animation-delay: .16s; }
+  .panel .stars b:nth-child(3) { animation-delay: .32s; }
+  .panel h3 { font-size: 1.5rem; font-weight: 400; margin-top: .5rem; }
+  .panel p { color: var(--paper-dim); margin: .15rem 0 1rem; font-size: 1.05rem; }
+  .panel .row { display: flex; gap: .8rem; }
+  .panel .row .btn { flex: 1; padding: 0 .6rem; }
+  .panel .row .primary { flex: 1.5; }
+  .panel .row #retry, .panel .row #next { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; white-space: nowrap; }
+  .panel .row svg:not(.coin) { width: 1.35rem; height: 1.35rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .panel .row #retry { flex: 1.1; }
+  #result #resInfo { white-space: pre-line; }
+  .panel .row .icon { background: none; border: .09rem solid var(--line); width: 3.5rem; height: 3.5rem; }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @keyframes pop { from { transform: scale(0); } }
+
+  /* Level select */
+  #levels { position: absolute; inset: 0; background: #0f242b; display: flex; flex-direction: column; }
+  #levels header { display: flex; align-items: center; gap: .8rem; padding: max(.9rem, env(safe-area-inset-top)) .9rem .8rem; border-bottom: .06rem solid var(--line); }
+  #levels header h2 { font-size: 1.6rem; font-weight: 400; flex: 1; }
+  #total { color: var(--gold); font-size: 1.15rem; font-variant-numeric: lining-nums tabular-nums; padding-right: .5rem; }
+  #grid { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 0 .9rem 2rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; position: relative; }
+  #grid h3 { display: flex; justify-content: space-between; font-size: 1.05rem; font-weight: 400; color: var(--paper-dim); padding: 1.3rem .2rem .6rem; font-variant-numeric: lining-nums tabular-nums; }
+  #grid .set { display: grid; grid-template-columns: repeat(5, 1fr); gap: .55rem; }
+  .tile { height: 4.2rem; border-radius: .9rem; background: rgba(244, 234, 214, .1); font-size: 1.25rem; font-variant-numeric: lining-nums tabular-nums; line-height: 1.1; padding: 0; }
+  .tile .stars { display: block; font-size: .85rem; margin-top: .15rem; }
+  .tile:disabled { background: rgba(244, 234, 214, .035); color: rgba(244, 234, 214, .36); cursor: default; }
+  .tile.now { background: var(--gold); color: #2b1d05; font-weight: 700; }
+  .tile.now .stars { color: rgba(43, 29, 5, .35); }
+  .tile.now .stars b { color: #2b1d05; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel, .panel .stars b, .sheet, #failed .card { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="c" tabindex="0" aria-label="Game area. Left and right arrows move the stone, space drops it."></canvas>
+
+  <section id="home">
+    <h1>SUPREME<br>BALANCE</h1>
+    <p>Find the centre. Let go.</p>
+    <button class="icon" id="homeSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+    <span class="coins"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 7h6v6H7z"/></svg><span data-coins></span></span>
+    <div class="actions">
+      <button class="btn primary" id="play"></button>
+      <button class="btn" id="daily">Daily drop<small id="dailyNote"></small></button>
+      <button class="btn" id="homeLevels">Choose a level</button>
+    </div>
+  </section>
+
+  <section id="hud" hidden>
+    <div class="side left">
+    <button class="icon" id="toLevels" aria-label="Choose a level">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+    </button>
+    <button class="icon" id="hudSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+    </div>
+    <div>
+      <h2 id="lvl"></h2>
+      <div class="stars" id="hudStars"></div>
+      <div id="legend"></div>
+    </div>
+    <div class="side">
+    <button class="icon" id="mute" aria-label="Sound">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path id="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path id="cross" d="M16 9.500l5 5m0-5l-5 5"/></svg>
+    </button>
+    <span class="coins"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 7h6v6H7z"/></svg><span data-coins></span></span>
+    </div>
+  </section>
+
+  <div id="hint" role="status" hidden></div>
+
+  <nav id="boosters" aria-label="Boosters" hidden>
+    <button class="boost" data-boost="plumb"><svg viewBox="0 0 24 24"><path d="M12 3v10M8.500 13h7L12 21z"/></svg>Plumb Line<b></b></button>
+    <button class="boost" data-boost="wide" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 8h16M8 8l4 4 4-4M12 12l-2.500 9h5z"/></svg>Wide Tip<b></b></button>
+    <button class="boost" data-boost="skip"><svg viewBox="0 0 24 24"><path d="M5 6l8 6-8 6zM18 6v12"/></svg>Skip Level<b></b></button>
+  </nav>
+
+  <section id="result" class="panel" hidden>
+    <div class="stars" id="resStars"></div>
+    <h3 id="resTitle"></h3>
+    <p id="resInfo"></p>
+    <div class="row">
+      <button class="btn" id="retry"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.200-5.100M19 3.500v4h-4"/></svg>Retry</button>
+      <button class="icon" id="resHome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6.500 10v9h11v-9"/></svg></button>
+      <button class="btn" id="double"></button>
+      <button class="btn primary" id="next">Next level</button>
+      <button class="btn primary" id="share">Share score</button>
+    </div>
+  </section>
+
+  <section id="failed" role="dialog" aria-labelledby="failTitle" hidden>
+    <div class="card">
+      <h3 id="failTitle">Mission failed</h3>
+      <p id="failInfo" role="status"></p>
+      <button class="btn" id="failPay"></button>
+      <button class="btn" id="failAd"></button>
+      <button class="btn" id="failNext"></button>
+      <button class="btn quiet" id="failHome">Home</button>
+    </div>
+  </section>
+
+  <section id="levels" hidden>
+    <header>
+      <button class="icon" id="closeLevels" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg>
+      </button>
+      <h2>Levels</h2>
+      <span id="total"></span>
+      <button class="icon" id="levelsHome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6.500 10v9h11v-9"/></svg></button>
+    </header>
+    <div id="grid"></div>
+  </section>
+
+  <div class="scrim" id="refill" role="dialog" aria-modal="true" aria-labelledby="refillTitle" hidden>
+    <div class="sheet">
+      <h3 id="refillTitle"></h3>
+      <p id="refillInfo" role="status"></p>
+      <button class="btn primary" id="refillAd"></button>
+      <button class="btn" id="refillBuy"></button>
+      <button class="btn" id="refillClose">Not now</button>
+    </div>
+  </div>
+
+  <div class="scrim" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+    <div class="sheet">
+      <h3 id="setTitle">Settings</h3>
+      <div class="set-row">
+        <div><span>Game speed</span><output id="speedOut"></output></div>
+        <div class="seg" id="speed" role="group" aria-label="Game speed">
+          <button data-v="0.5">0.5×</button><button data-v="0.75">0.75×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button>
+        </div>
+      </div>
+      <label class="set-row"><div><span>Music</span><output id="musicOut"></output></div><input type="range" id="music" min="0" max="100" step="5"></label>
+      <label class="set-row"><div><span>Sound effects</span><output id="sfxOut"></output></div><input type="range" id="sfx" min="0" max="100" step="5"></label>
+      <div class="set-row line"><span id="buzzLabel">Vibration</span><button id="buzz" role="switch" aria-labelledby="buzzLabel"></button></div>
+      <button class="btn" id="privacy" hidden>Privacy choices</button>
+      <button class="btn primary" id="settingsClose">Done</button>
+    </div>
+  </div>
+
+  <div class="scrim" id="testAd" role="dialog" aria-modal="true" aria-label="Test ad" hidden>
+    <div class="sheet">
+      <h3>Test ad</h3>
+      <p id="testAdInfo"></p>
+      <button class="btn" id="testAdClose"></button>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+
+/* ==================================================================
+   1. LEVEL GENERATOR  (pure maths, no DOM)
+   Every level is a deterministic function of its number.
+   ================================================================== */
+/*GEN-START*/
+const TAU = Math.PI * 2;
+const DUAL_FROM = 25;          // first level with a heavy core
+const MULTI_FROM = 50;         // several pieces inside one stone
+const WIND_FROM = 75;          // some stones sway while they hover
+const IRON_FROM = 100;         // iron: smaller but far heavier than gold
+const HOLLOW_FROM = 150;       // hollows: weigh nothing at all
+const IRON = 12;
+
+function rngFrom(seed) {       // mulberry32
+  let a = (Math.imul(seed + 1, 2654435761) ^ 0x5EB0A7) >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// How far (px) the drop may be from the true centre of mass. 22px easing down to 10px.
+const toleranceFor = level => 10 + 12 * Math.exp(-(level - 1) / 160);
+
+// Exact area, centroid and second moment (about the origin) of a simple polygon.
+function polyProps(p) {
+  let A = 0, X = 0, Y = 0, J = 0;
+  for (let i = 0, n = p.length; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n], k = a.x * b.y - b.x * a.y;
+    A += k; X += (a.x + b.x) * k; Y += (a.y + b.y) * k;
+    J += k * (a.x * a.x + a.x * b.x + b.x * b.x + a.y * a.y + a.y * b.y + b.y * b.y);
+  }
+  A /= 2;
+  return { A, x: X / (6 * A), y: Y / (6 * A), J: J / 12 };
+}
+
+// Where the vertical line at x leaves the underside of the polygon, or null if it misses.
+function underside(p, x) {
+  let best = null;
+  for (let i = 0, n = p.length; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n];
+    if ((a.x <= x) === (b.x <= x)) continue;
+    const y = a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+    if (!best || y > best.y) best = { y, slope: (b.y - a.y) / (b.x - a.x) };
+  }
+  return best;
+}
+
+function inside(p, x, y) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+    if ((p[i].y > y) !== (p[j].y > y) &&
+        x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) c = !c;
+  return c;
+}
+
+// True if every edge of the polygon is visible from q with some margin. Then any
+// shrunken copy around q is guaranteed to lie completely inside the polygon.
+function seesAll(p, q, margin) {
+  for (let i = 0, n = p.length; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n], ex = b.x - a.x, ey = b.y - a.y;
+    if ((ex * (q.y - a.y) - ey * (q.x - a.x)) / Math.hypot(ex, ey) < margin) return false;
+  }
+  return true;
+}
+
+function makeOutline(rnd, level, jagged) {
+  const lop = Math.min(1, level / 60);
+  const n = 7 + Math.floor(rnd() * 6) + (jagged ? 3 : 0);
+  const a1 = .16 + .16 * lop + rnd() * .16, a2 = .06 + rnd() * .2, a3 = rnd() * .15;
+  const f1 = rnd() * TAU, f2 = rnd() * TAU, f3 = rnd() * TAU, start = rnd() * TAU;
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const t = start + (i + (rnd() - .5) * .7) / n * TAU;
+    const r = Math.max(.36, 1 + a1 * Math.cos(t - f1) + a2 * Math.cos(2 * (t - f2)) +
+                               a3 * Math.cos(3 * (t - f3)) + (rnd() - .5) * .24);
+    p.push({ x: Math.cos(t) * r, y: Math.sin(t) * r * .92 });
+  }
+  const size = 205 + rnd() * 35;
+  const xs = p.map(v => v.x), ys = p.map(v => v.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = size / Math.max(x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  for (const v of p) { v.x = (v.x - mx) * s; v.y = (v.y - my) * s; }
+  // The origin is now the middle of the bounding box - the "naive" guess, not the answer.
+  return { pts: p, hub: { x: -mx * s, y: -my * s } };
+}
+
+// Distance from a point to the nearest edge (negative when outside).
+function clearance(p, c) {
+  let d = Infinity;
+  for (let i = 0, n = p.length; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n], ex = b.x - a.x, ey = b.y - a.y;
+    const k = Math.max(0, Math.min(1, ((c.x - a.x) * ex + (c.y - a.y) * ey) / (ex * ex + ey * ey)));
+    d = Math.min(d, Math.hypot(a.x + ex * k - c.x, a.y + ey * k - c.y));
+  }
+  return inside(p, c.x, c.y) ? d : -d;
+}
+
+// What a hard stone is made of. The first level of each kind always shows it off.
+function recipeFor(level) {
+  const pick = rngFrom(level * 31 + 7)(), from = a => a[Math.floor(pick * a.length)];
+  if (level < IRON_FROM) return from([['gold', 'gold'], ['gold', 'gold'], ['gold', 'gold', 'gold']]);
+  if (level === IRON_FROM) return ['gold', 'iron'];
+  if (level < HOLLOW_FROM) return from([['gold', 'iron'], ['gold', 'gold', 'iron'], ['gold', 'gold', 'gold'], ['iron', 'iron']]);
+  if (level === HOLLOW_FROM) return ['gold', 'hollow'];
+  return from([['gold', 'iron', 'hollow'], ['gold', 'gold', 'hollow'], ['iron', 'hollow', 'hollow'],
+               ['gold', 'iron', 'iron'], ['gold', 'gold', 'iron', 'hollow'], ['gold', 'iron', 'hollow', 'hollow']]);
+}
+
+// Sideways sway while hovering, on roughly two levels in five.
+function windFor(level) {
+  const rnd = rngFrom(level * 17 + 3);
+  if (level < WIND_FROM || (level !== WIND_FROM && rnd() > .4)) return null;
+  const k = Math.min(1, level / 600);
+  return { amp: 16 + 12 * k + rnd() * 6, period: 4.6 - 1.2 * k, dir: rnd() < .5 ? -1 : 1 };
+}
+
+// Crystal pieces set into the stone. Each one fits in its own circle, the circles
+// never touch each other or the outline, so the mass sums below stay exact.
+function placeParts(rnd, pts, mid, recipe, gold) {
+  const parts = [];
+  for (const kind of recipe) {
+    let ok = false;
+    for (let k = 0; k < 40 && !ok; k++) {
+      const R = kind === 'hollow' ? 24 + rnd() * 16 : kind === 'iron' ? 15 + rnd() * 9 : 19 + rnd() * 15;
+      const c = { x: mid.x + (rnd() - .5) * 180, y: mid.y + (rnd() - .5) * 150 };
+      if (clearance(pts, c) < R + 6 || parts.some(p => Math.hypot(p.hub.x - c.x, p.hub.y - c.y) < p.R + R + 4)) continue;
+      const m = 6 + Math.floor(rnd() * 3), a0 = rnd() * TAU, own = [];
+      for (let i = 0; i < m; i++) {
+        const a = a0 + (i + (rnd() - .5) * .5) / m * TAU, q = R * (.74 + rnd() * .26);
+        own.push({ x: c.x + Math.cos(a) * q, y: c.y + Math.sin(a) * q });
+      }
+      parts.push({ kind, pts: own, hub: c, R, ratio: kind === 'gold' ? gold : kind === 'iron' ? IRON : 0 });
+      ok = true;
+    }
+    if (!ok) return null;
+  }
+  return parts;
+}
+
+// seed defaults to the level number; the daily stone passes its date instead.
+// classic keeps a stone to a single gold core, whatever the level.
+function makeLevel(level, seed = level, classic = false) {
+  const rnd = rngFrom(seed), tol = toleranceFor(level), dual = level >= DUAL_FROM;
+  const ratio = 4 + Math.floor(rnd() * 5);     // gold is 4-8x heavier; fixed up front so rejection can't bias it
+  const recipe = !classic && level >= MULTI_FROM ? recipeFor(level) : null;
+  let best = null;
+  for (let tries = 0; tries < 400; tries++) {
+    const { pts, hub } = makeOutline(rnd, level, recipe && level >= IRON_FROM);
+    if (!seesAll(pts, hub, 8)) continue;
+    const whole = polyProps(pts);
+    let core = null, parts = null, com = { x: whole.x, y: whole.y }, mass = whole.A, J = whole.J;
+
+    if (recipe) {
+      parts = placeParts(rnd, pts, whole, recipe, ratio);
+      if (!parts) continue;
+      let X = whole.A * whole.x, Y = whole.A * whole.y;
+      for (const p of parts) {                // each piece swaps glass for its own material
+        const c = polyProps(p.pts), m = (p.ratio - 1) * c.A;
+        mass += m; X += m * c.x; Y += m * c.y; J += (p.ratio - 1) * c.J;
+      }
+      com = { x: X / mass, y: Y / mass };
+    } else if (dual) {
+      const side = rnd() < .5 ? -1 : 1;
+      let q = null;
+      for (let k = 0; k < 14 && !q; k++) {
+        const c = { x: whole.x + side * (28 + rnd() * 48), y: whole.y + (rnd() - .5) * 70 };
+        if (seesAll(pts, c, 12)) q = c;
+      }
+      if (!q) continue;
+      const k0 = .4 + rnd() * .14;
+      const cp = pts.map(v => {
+        const s = k0 + (rnd() - .5) * .2;
+        return { x: q.x + (v.x - q.x) * s, y: q.y + (v.y - q.y) * s };
+      });
+      const c = polyProps(cp), extra = ratio - 1;
+      // Glass fills the whole outline; the core adds (ratio - 1) on top of it.
+      mass = whole.A + extra * c.A;
+      com = { x: (whole.A * whole.x + extra * c.A * c.x) / mass,
+              y: (whole.A * whole.y + extra * c.A * c.y) / mass };
+      J = whole.J + extra * c.J;
+      core = { pts: cp, hub: q, ratio };
+    }
+
+    // Reject stones that could not sit believably on a point.
+    const u = underside(pts, com.x), ul = underside(pts, com.x - tol), ur = underside(pts, com.x + tol);
+    if (!u || !ul || !ur || !inside(pts, com.x, com.y) || u.y - com.y < 38) continue;
+    const steep = Math.max(Math.abs(u.slope), Math.abs(ul.slope), Math.abs(ur.slope));
+    const hang = Math.max(...pts.map(v => v.y)) - u.y;
+    if (steep > 1 || hang > 48) continue;
+
+    // Score how misleading the stone is: by its outline, and by its density.
+    const fool = Math.abs(com.x) / tol;
+    const shift = dual ? Math.abs(com.x - whole.x) / tol : 1;
+    const want = Math.min(1.05, .25 + level / 30);
+    const score = Math.min(fool / want, 1) + Math.min(shift / .9, 1);
+    if (!best || score > best.score)
+      best = { level, pts, hub, core, parts, com, tol, score, geo: { x: whole.x, y: whole.y },
+               k2: J / mass - com.x * com.x - com.y * com.y };   // radius of gyration squared about the COM
+    if (score >= 2) break;
+  }
+
+  // Looks only - never affects the physics.
+  const L = best;
+  L.reach = Math.max(...L.pts.map(v => Math.hypot(v.x, v.y)));
+  L.startSide = rnd() < .5 ? -1 : 1;
+  L.startGap = 62 + rnd() * 30;
+  L.tint = Math.floor(rnd() * 7);
+  const ring = (pts, h, s) => pts.map(v => {
+    const k = s + (rnd() - .5) * .16;
+    return { x: h.x + (v.x - h.x) * k, y: h.y + (v.y - h.y) * k };
+  });
+  L.table = ring(L.pts, L.hub, .56);
+  if (L.core) { L.core.table = ring(L.core.pts, L.core.hub, .45); L.core.kind = 'gold'; L.parts = [L.core]; }
+  else if (L.parts) for (const p of L.parts) p.table = ring(p.pts, p.hub, .45);
+  L.wind = classic ? null : windFor(level);
+  return L;
+}
+/*GEN-END*/
+
+/* ==================================================================
+   2. SAVE DATA
+   ================================================================== */
+const SAVE_KEY = 'zen-balance-v1';
+const save = { unlocked: 1, last: 1, stars: {}, best: {}, muted: false,
+               coins: 0, boost: { plumb: 3, wide: 3, skip: 1 }, daily: null,
+               speed: 1, music: .5, sfx: 1, buzz: true,
+               owed: {}, welcome: false };     // owed: levels failed and not yet paid to restart
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (raw && raw.unlocked >= 1) Object.assign(save, raw, { boost: { ...save.boost, ...raw.boost } });
+} catch (e) { /* private mode or corrupt data: start fresh */ }
+if (!save.welcome) { save.welcome = true; save.coins += 50; }   // one-time gift: enough for five retries
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ }
+}
+
+/* ==================================================================
+   3. SOUND  (synthesised, no files)
+   ================================================================== */
+let audio = null;
+function wakeAudio() {
+  if (!audio) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audio = new AC();
+  }
+  if (audio && audio.state !== 'running') audio.resume();
+  if (audio && !music) startMusic();
+}
+function tone(freq, dur, gain, { type = 'sine', to = freq, delay = 0 } = {}) {
+  if (!audio || save.muted || !save.sfx) return;
+  gain *= save.sfx;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (to !== freq) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + .008);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + dur + .05);
+}
+function bowl(f, gain, delay = 0) {
+  tone(f, 2.8, gain, { delay });
+  tone(f * 2.74, 1.9, gain * .4, { delay });
+  tone(f * 5.2, 1, gain * .16, { delay });
+}
+const sfx = {
+  touch() { tone(190, .16, .3, { to: 90 }); tone(920, .07, .07, { type: 'triangle' }); },
+  win(stars) { [220, 277.2, 329.6].slice(0, stars).forEach((f, i) => bowl(f, .17, i * .16)); },
+  coin() { tone(880, .12, .08); tone(1318, .3, .08, { delay: .08 }); },
+  fall() { tone(150, .7, .22, { to: 48 }); }
+};
+
+/* Background music: a thriller chase, composed live so it never loops. Driving bass,
+   heartbeat drums and a racing arpeggio. The speed never changes. Layers build while
+   the player hesitates, then carry on exactly as they were once the stone is let go. */
+const TEMPO = 126;             // beats per minute, constant throughout
+const CHORDS = [               // Hz: bass note, then the chord. One bar each.
+  [110, 220, 261.63, 329.63],      // A minor
+  [87.31, 220, 261.63, 349.23],    // F
+  [73.42, 220, 293.66, 349.23],    // D minor
+  [82.41, 207.65, 246.94, 329.63]  // E, pulling back to the start
+];
+const ARPS = [[0, 1, 2, 3, 2, 1, 2, 3], [3, 2, 1, 0, 1, 2, 3, 1], [0, 2, 1, 3, 0, 2, 3, 2]];   // 3 = root, an octave up
+const LEAD = [880, 830.61, 880, 1046.5, 987.77, 830.61, 659.26, 698.46];
+let music = null, nerves = .45;
+
+// 0 = at rest, 1 = heart in mouth
+function tension() {
+  if (state === 'aim') return nerves = Math.min(.85, .45 + t / 30 + marks.length * .05);
+  if (state === 'drop' || state === 'wobble' || state === 'tip' || state === 'fall') return nerves;   // no change on the drop
+  return state === 'home' ? .35 : .15;
+}
+
+function startMusic() {
+  const out = audio.createGain(), filter = audio.createBiquadFilter(), hall = audio.createConvolver(), wet = audio.createGain();
+  out.gain.value = 0;
+  filter.type = 'lowpass'; filter.frequency.value = 900; filter.Q.value = 3;
+  // Short room reverb, and a burst of noise for the hats and snare
+  const rate = audio.sampleRate, len = Math.round(rate * 1.6), ir = audio.createBuffer(2, len, rate), noise = audio.createBuffer(1, Math.round(rate * .4), rate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  }
+  const n = noise.getChannelData(0);
+  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  hall.buffer = ir; wet.gain.value = .35;
+  filter.connect(out); filter.connect(hall); hall.connect(wet).connect(out);
+  // Glue and limiter: punchy at any volume, never distorted
+  const glue = audio.createDynamicsCompressor();
+  glue.threshold.value = -16; glue.ratio.value = 8; glue.attack.value = .004; glue.release.value = .12;
+  out.connect(glue).connect(audio.destination);
+  music = { out, synth: filter, hall, noise, next: audio.currentTime + .1, step: 0 };
+  setMusicLevel();
+  scheduleMusic();
+  setInterval(scheduleMusic, 90);
+}
+
+// Fades rather than cuts. Silent when muted or during an ad; steps back so the winning bowls ring clear.
+function setMusicLevel() {
+  if (!music) return;
+  const off = save.muted || adBusy;
+  music.out.gain.setTargetAtTime(off ? 0 : Math.pow(save.music, .6) * (state === 'won' ? .15 : 1), audio.currentTime, off || state === 'won' ? .12 : .4);
+}
+
+function musicNote(freq, at, gain, dur, { type = 'sine', to = freq, via = music.synth, attack = .005 } = {}) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, at);
+  if (to !== freq) o.frequency.exponentialRampToValueAtTime(to, at + dur * .6);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + attack);
+  g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+  o.connect(g).connect(via);
+  o.start(at); o.stop(at + dur + .02);
+}
+function musicHit(at, gain, dur, pitch) {     // hats and snare
+  const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = music.noise; b.type = 'bandpass'; b.frequency.value = pitch; b.Q.value = .8;
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+  s.connect(b).connect(g).connect(music.out);
+  s.start(at); s.stop(at + dur);
+}
+
+function scheduleMusic() {
+  if (save.muted || audio.state === 'suspended') return;
+  const now = audio.currentTime;
+  if (music.next < now) music.next = now + .05;                          // was muted for a while
+  while (music.next < now + .2) {                                        // short look-ahead, so it reacts at once
+    const k = tension(), at = music.next, gap = 15 / TEMPO;   // one sixteenth note
+    const s = music.step % 16, bar = Math.floor(music.step / 16), chord = CHORDS[bar % 4];
+    music.synth.frequency.setTargetAtTime(700 + 2300 * k * k + (bar % 8) * 60, at, .15);
+
+    // Bass: pumping eighths that kick up an octave
+    if (s % 2 === 0) musicNote(chord[0] * (s === 6 || s === 14 ? 2 : 1), at, s % 4 ? .1 : .15, gap * 1.9, { type: 'sawtooth' });
+
+    // Heartbeat drums: lub-dub twice a bar, then four to the floor as it heats up
+    if ([0, 3, 8, 11].includes(s) || (k > .6 && s % 4 === 0)) {
+      const v = s % 8 === 0 ? .42 : .28;
+      musicNote(150, at, v, .2, { to: 48, via: music.out });
+      musicNote(230, at, v * .25, .07, { type: 'triangle', to: 100, via: music.out });
+    }
+    if (k > .4 && s % 8 === 4) musicHit(at, .2, .14, 1900);               // snare
+    if (k > .3 && s % 4 === 2) musicHit(at, .09, .06, 8000);              // off-beat hat
+    if (k > .6) musicHit(at, s % 2 ? .03 : .045, .03, 9500);              // racing hats
+
+    // Arpeggio: half speed when calm, full sixteenths under pressure
+    if (k > .4 || s % 2 === 0) {
+      const a = ARPS[Math.floor(bar / 4) % ARPS.length][(k > .4 ? s : s / 2) % 8], f = a === 3 ? chord[1] * 2 : chord[a + 1];
+      musicNote(f * (bar % 8 > 5 ? 2 : 1), at, s % 4 ? .05 : .075, gap * 1.7, { type: 'square' });
+    }
+
+    // Strings stab each new chord; a thin lead answers in the second half of every eight bars
+    if (s === 0) for (const f of chord.slice(1)) musicNote(f * 1.003, at, .05, gap * 14, { type: 'sawtooth', attack: .06 });
+    if (bar % 8 > 3 && k > .3 && (s === 0 || s === 6 || s === 12)) {
+      musicNote(LEAD[(bar * 3 + s / 6) % LEAD.length], at, .04, gap * 5, { type: 'triangle', attack: .02, via: music.hall });
+    }
+    music.next += gap; music.step++;
+  }
+}
+
+function buzz(pattern) {
+  if (save.buzz && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+}
+
+/* ==================================================================
+   4. STAGE
+   ================================================================== */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('c'), ctx = canvas.getContext('2d');
+const W = 450, PED_X = W / 2;
+let H = 800, scale = 1, TIP_Y = 550, HOVER_Y = 225;
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// A new place every 10 levels. c: [top, middle, horizon, far ridge, near ridge, sun]
+const SKY_EVERY = 10;
+const SKIES = [
+  { name: 'Pine dawn',       scene: 'pines',    air: 'petal',   c: ['#16343b', '#3f6f6c', '#e3bd93', '#86a192', '#1d4043', '#fbe6bd'] },
+  { name: 'Torii dusk',      scene: 'torii',    air: 'petal',   c: ['#2b2545', '#744f72', '#eaa58d', '#a4738b', '#33264a', '#ffe0c2'] },
+  { name: 'Bamboo garden',   scene: 'bamboo',   air: 'firefly', c: ['#1d2d1f', '#4e6e48', '#dcd39b', '#8da273', '#22381f', '#fbf6cf'] },
+  { name: 'Night rain',      scene: 'pagoda',   air: 'rain',    c: ['#0e1d30', '#2a4b66', '#93b4ba', '#5d8294', '#12293c', '#e8f1ea'] },
+  { name: 'Cherry spring',   scene: 'blossom',  air: 'petal',   c: ['#4a3a5e', '#a06f8c', '#f5cdc4', '#c391a5', '#5a3d5c', '#fff3ea'] },
+  { name: 'Desert rose',     scene: 'dunes',    air: 'dust',    c: ['#4a2436', '#a8504a', '#f2b27a', '#cf8058', '#6d3238', '#ffe9b8'] },
+  { name: 'First snow',      scene: 'snow',     air: 'snow',    c: ['#33465a', '#6f889b', '#e9e0d8', '#a9b9c2', '#3a5064', '#ffffff'] },
+  { name: 'Lantern night',   scene: 'lanterns', air: 'firefly', c: ['#1a1430', '#43305f', '#b8687a', '#6d4a78', '#1f1735', '#ffd9a0'] },
+  { name: 'Coral sea',       scene: 'isles',    air: 'dust',    c: ['#0f4a5c', '#2f8f95', '#ffd0a6', '#6aa9a2', '#14505a', '#fff2cf'] },
+  { name: 'Aurora lake',     scene: 'aurora',   air: 'snow',    c: ['#07142b', '#16385a', '#4f9a94', '#2f6273', '#0a1c33', '#dffbe9'] },
+  { name: 'Maple smoke',     scene: 'pagoda',   air: 'leaf',    c: ['#3b1f20', '#8d4b38', '#edbd7c', '#b5734f', '#42211f', '#fff0c9'] },
+  { name: 'River of stars',  scene: 'stars',    air: 'firefly', c: ['#0b0d24', '#262a5a', '#8075a8', '#474a80', '#101130', '#f3ecff'] }
+];
+const skyIndex = level => Math.floor((level - 1) / SKY_EVERY) % SKIES.length;
+
+let bg = null, bgOld = null, bgKey = '', bgFade = 0;
+function paintBackground(idx) {
+  const size = ':' + canvas.width + 'x' + canvas.height, key = idx + size;
+  if (key === bgKey) return;
+  // Moving to a new place dissolves from the old one; a resize just repaints.
+  if (bg && bgKey.endsWith(size)) { bgOld = bg; bgFade = 1; bg = null; } else bgFade = 0;
+  bgKey = key;
+  bg = bg || document.createElement('canvas');
+  bg.width = canvas.width; bg.height = canvas.height;
+  const g = bg.getContext('2d'), sky = SKIES[idx], c = sky.c, rnd = rngFrom(9000 + idx);
+  g.scale(canvas.width / W, canvas.height / H);
+  const horizon = H - 168, night = sky.scene === 'stars' || sky.scene === 'aurora' || sky.scene === 'lanterns';
+
+  let f = g.createLinearGradient(0, 0, 0, horizon);
+  f.addColorStop(0, c[0]); f.addColorStop(.5, c[1]); f.addColorStop(1, c[2]);
+  g.fillStyle = f; g.fillRect(0, 0, W, H);
+
+  if (night) {
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 130; i++) {
+      // The star river gathers most of its stars along a diagonal band
+      const band = sky.scene === 'stars' && i % 3, x = rnd() * W;
+      const y = band ? H * .1 + x * .62 + (rnd() + rnd() - 1) * 90 : rnd() * horizon * .75;
+      g.globalAlpha = (.25 + rnd() * .6) * Math.max(0, 1 - y / horizon);
+      g.beginPath(); g.arc(x, y, .5 + rnd() * 1.1, 0, TAU); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  if (sky.scene === 'aurora') for (let k = 0; k < 3; k++) {
+    const y0 = 150 + k * 60, a = rnd() * 9, hue = ['110,240,180', '90,210,220', '170,140,240'][k];
+    for (let x = 0; x < W; x += 3) {
+      const y = y0 + Math.sin(x / 70 + a) * 34 + Math.sin(x / 29 + a * 2) * 9, tall = 110 + Math.sin(x / 41 + a) * 40;
+      f = g.createLinearGradient(0, y - tall, 0, y + 14);
+      f.addColorStop(0, 'rgba(' + hue + ',0)'); f.addColorStop(.85, 'rgba(' + hue + ',.2)'); f.addColorStop(1, 'rgba(' + hue + ',0)');
+      g.fillStyle = f; g.fillRect(x, y - tall, 3, tall + 14);
+    }
+  }
+
+  // Low sun or moon
+  const sx = 90 + rnd() * 270, sy = horizon - 150;
+  f = g.createRadialGradient(sx, sy, 20, sx, sy, 190);
+  f.addColorStop(0, c[5] + (night ? '55' : '88')); f.addColorStop(1, c[5] + '00');
+  g.fillStyle = f; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .75; g.fillStyle = c[5];
+  g.beginPath(); g.arc(sx, sy, night ? 24 : sky.scene === 'dunes' ? 52 : 38, 0, TAU); g.fill();
+  g.globalAlpha = 1;
+
+  // Ridges, each with mist pooled at its foot
+  const peaky = sky.scene === 'snow' || sky.scene === 'aurora', soft = sky.scene === 'dunes' || sky.scene === 'isles';
+  const tri = v => Math.abs(((v / Math.PI) % 2 + 2) % 2 - 1) * 2 - 1;      // triangle wave for sharp peaks
+  for (let l = 0; l < 3; l++) {
+    const base = horizon - 78 + l * 34 + (soft ? 26 - l * 4 : 0), amp = (62 - l * 16) * (peaky ? 1.5 : soft ? .55 : 1);
+    const a = rnd() * 9, b = rnd() * 9, d = rnd() * 9, w = peaky ? tri : Math.sin;
+    const ridge = x => base - amp * (.5 * w(x / (soft ? 120 : 88) + a) + .32 * w(x / (soft ? 70 : 37) + b) + (soft ? 0 : .1 * w(x / 13 + d)));
+    g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 3) g.lineTo(x, ridge(x));
+    g.lineTo(W, H); g.closePath();
+    g.globalAlpha = [.5, .62, 1][l]; g.fillStyle = l < 2 ? c[3] : c[4]; g.fill();
+    if (peaky && l < 2) {                     // snow line
+      g.save(); g.clip(); g.globalAlpha = .55; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 0);
+      for (let x = 0; x <= W; x += 3) g.lineTo(x, base - amp * .32 + tri(x / 9) * 5);
+      g.lineTo(W, 0); g.closePath(); g.fill(); g.restore();
+    }
+    g.globalAlpha = 1;
+    if (l === 2 && (sky.scene === 'pines' || peaky)) {
+      g.fillStyle = c[4];
+      for (let x = 4; x < W; x += 9 + rnd() * 15) {
+        const t = 18 + rnd() * 26, y = ridge(x) + 4;
+        if (y > horizon + 2) continue;
+        for (let k = 0; k < 3; k++) {
+          const yy = y - t * k * .27, ww = t * (.27 - k * .065);
+          g.beginPath(); g.moveTo(x - ww, yy); g.lineTo(x, yy - t * .48); g.lineTo(x + ww, yy); g.fill();
+        }
+      }
+    }
+    if (l === 2 && sky.scene === 'pagoda') {
+      const x = sx < W / 2 ? 372 : 78, y = Math.min(ridge(x) + 8, horizon);
+      g.fillStyle = c[4];
+      for (let k = 0; k < 4; k++) {
+        const yy = y - k * 23, ww = 27 - k * 4.5;
+        g.fillRect(x - ww * .6, yy - 16, ww * 1.2, 17);
+        g.beginPath(); g.moveTo(x - ww - 6, yy - 14); g.quadraticCurveTo(x - ww * .5, yy - 17, x - ww * .4, yy - 25);
+        g.lineTo(x + ww * .4, yy - 25); g.quadraticCurveTo(x + ww * .5, yy - 17, x + ww + 6, yy - 14); g.fill();
+        g.fillStyle = c[5]; g.globalAlpha = .7; g.fillRect(x - 3, yy - 11, 6, 7); g.globalAlpha = 1; g.fillStyle = c[4];
+      }
+      g.fillRect(x - 1.2, y - 116, 2.4, 26);
+    }
+    f = g.createLinearGradient(0, base - 10, 0, base + 60);
+    f.addColorStop(0, c[2] + '00'); f.addColorStop(1, c[2] + (l < 2 ? '77' : '30'));
+    g.fillStyle = f; g.fillRect(0, base - 10, W, H);
+  }
+
+  // Still water (or sand, in the desert)
+  f = g.createLinearGradient(0, horizon, 0, H);
+  f.addColorStop(0, c[1]); f.addColorStop(1, c[0]);
+  g.fillStyle = f; g.fillRect(0, horizon, W, H - horizon);
+  g.fillStyle = c[5];
+  for (let i = 0; i < 26; i++) {
+    const k = rnd(), w = (12 + 60 * k) * (.5 + rnd());
+    g.globalAlpha = .05 + .13 * rnd();
+    g.fillRect(sx - w / 2 + (rnd() - .5) * 40 * (1 + k), horizon + 4 + k * 130, w, 1.2 + k);
+  }
+  g.globalAlpha = 1;
+
+  // Foreground details stay near the edges, clear of the stone and the needle
+  const away = sx < W / 2 ? 1 : -1;
+  if (sky.scene === 'torii') {
+    const x = PED_X + away * 138, y = horizon + 22;
+    g.fillStyle = '#b8443c';
+    g.fillRect(x - 30, y - 82, 7, 82); g.fillRect(x + 23, y - 82, 7, 82); g.fillRect(x - 38, y - 66, 76, 6);
+    g.beginPath(); g.moveTo(x - 50, y - 94); g.quadraticCurveTo(x, y - 84, x + 50, y - 94); g.lineTo(x + 46, y - 81); g.quadraticCurveTo(x, y - 75, x - 46, y - 81); g.fill();
+    g.globalAlpha = .22; g.fillRect(x - 30, y, 7, 46); g.fillRect(x + 23, y, 7, 46); g.globalAlpha = 1;
+  } else if (sky.scene === 'bamboo') {
+    for (let i = 0; i < 11; i++) {
+      const left = i % 2, x = left ? rnd() * 66 - 6 : W - rnd() * 66 + 6, w = 5 + rnd() * 8, lean = (rnd() - .5) * 16;
+      g.globalAlpha = .35 + i * .05; g.strokeStyle = i % 3 ? '#2f5230' : '#416a3a'; g.lineCap = 'butt';
+      for (let y = H; y > -20; y -= 62) {
+        const at = v => x + lean * (1 - v / H);
+        g.lineWidth = w; g.beginPath(); g.moveTo(at(y), y); g.lineTo(at(y - 59), y - 59); g.stroke();
+        if (rnd() < .4) {
+          const s = left ? 1 : -1; g.fillStyle = g.strokeStyle;
+          for (const q of [8, 20]) { g.beginPath(); g.moveTo(at(y), y - 59); g.quadraticCurveTo(at(y) + s * 16, y - 66 + q, at(y) + s * 34, y - 52 + q); g.quadraticCurveTo(at(y) + s * 14, y - 54 + q, at(y), y - 59); g.fill(); }
+        }
+      }
+    }
+    g.globalAlpha = 1;
+  } else if (sky.scene === 'blossom') {
+    for (const s of [0, 1]) {
+      g.save(); if (s) { g.translate(W, 34); g.scale(-1, 1); }
+      g.strokeStyle = '#3d2740'; g.lineCap = 'round';
+      const tips = [];
+      const limb = (x, y, a, len, w) => {
+        const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+        g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); tips.push([x2, y2]);
+        if (w > 1.6) { limb(x2, y2, a + .25 + rnd() * .4, len * .72, w * .62); limb(x2, y2, a - .3 - rnd() * .4, len * .66, w * .55); }
+      };
+      limb(-10, 96, .25, 46, 7);
+      for (const [x, y] of tips) for (let k = 0; k < 8; k++) {
+        g.fillStyle = ['#ffd9de', '#f7b5c4', '#fff0ee'][k % 3]; g.globalAlpha = .8;
+        g.beginPath(); g.arc(x + (rnd() - .5) * 26, y + (rnd() - .5) * 22, 2.5 + rnd() * 3.5, 0, TAU); g.fill();
+      }
+      g.restore();
+    }
+  } else if (sky.scene === 'lanterns') {
+    for (let i = 0; i < 15; i++) {
+      const x = i % 2 ? rnd() * 120 : W - rnd() * 120, y = HOVER_Y + 160 + rnd() * (horizon - HOVER_Y - 220), s = 4 + rnd() * 8;
+      f = g.createRadialGradient(x, y, 1, x, y, s * 4.5);
+      f.addColorStop(0, 'rgba(255,170,80,.5)'); f.addColorStop(1, 'rgba(255,150,70,0)');
+      g.fillStyle = f; g.fillRect(x - s * 5, y - s * 5, s * 10, s * 10);
+      g.fillStyle = '#ffb866'; g.beginPath(); g.moveTo(x - s * .7, y + s); g.lineTo(x - s, y - s * .8); g.quadraticCurveTo(x, y - s * 1.8, x + s, y - s * .8); g.lineTo(x + s * .7, y + s); g.fill();
+      g.fillStyle = '#fff0c4'; g.fillRect(x - s * .4, y + s * .35, s * .8, s * .5);
+    }
+  } else if (sky.scene === 'isles') {
+    for (const [x, w, t] of [[PED_X + away * 150, 46, 78], [PED_X - away * 170, 34, 50]]) {
+      g.fillStyle = c[4]; g.beginPath(); g.moveTo(x - w, horizon + 10);
+      g.bezierCurveTo(x - w * .9, horizon - t, x - w * .2, horizon - t * 1.1, x, horizon - t); g.bezierCurveTo(x + w * .6, horizon - t * .9, x + w * .6, horizon - t * .2, x + w, horizon + 10); g.fill();
+    }
+    g.strokeStyle = c[0]; g.lineWidth = 1.8; g.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const x = PED_X + away * (70 + i * 24), y = H * .5 + (i % 2) * 15 + i * 5;
+      g.beginPath(); g.moveTo(x - 8, y - 3); g.quadraticCurveTo(x - 4, y - 7, x, y); g.quadraticCurveTo(x + 4, y - 7, x + 8, y - 3); g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  // 9:16, except that phones taller than 9:16 get extra sky instead of black bars.
+  let w = vw, h = vh;
+  if (vw / vh > 9 / 16) w = vh * 9 / 16;
+  else h = Math.min(vh, vw * 2.3);
+  scale = w / W; H = h / scale;
+  TIP_Y = H - 250; HOVER_Y = 232 + (H - 800) * .3;
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  document.documentElement.style.fontSize = 16 * scale + 'px';
+  const dpr = Math.min(devicePixelRatio || 1, 2.5);
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  if (state === 'aim' || state === 'miss') body.y = HOVER_Y;
+  else if (state === 'home' || state === 'tip' || state === 'wobble' || state === 'won') body.y = TIP_Y;
+}
+
+/* ==================================================================
+   5. GAME STATE & PHYSICS
+   The stone is drawn with its local point (ax, ay) pinned to (x, y):
+     aiming  - pinned at its own origin
+     tipping - pinned at the contact point, so it pivots on the needle
+     falling - pinned at the centre of mass, so it tumbles freely
+   ================================================================== */
+const GRAV = 2100, HOLD = 1.5;
+let state = 'home', L = null, levelNo = 0;
+const body = { ax: 0, ay: 0, x: 0, y: 0, ang: 0, w: 0, vx: 0, vy: 0 };
+let clock = 0, t = 0, glow = 0, appear = 0, ringFade = 0;
+let off = 0, contact = null, restAng = 0, pendingWin = 0;
+let marks = [], dust = [], petals = [];
+let daily = null;              // date string while the daily stone is in play, otherwise null
+let laser = 0, wide = false;   // Plumb Line seconds left; Wide Tip armed for this drop
+const LASER_TIME = 2, WIDE_TIP = 1.8;
+let windT = 0, windX = 0;      // wind clock, and how far it is pushing the stone right now
+const windAt = s => L.wind ? L.wind.dir * L.wind.amp * Math.sin(s / L.wind.period * TAU) : 0;
+const tolNow = () => L.tol * (wide ? WIDE_TIP : 1);
+// Landing score: 1 = dead centre, 0 = the edge of the tolerance or beyond.
+// Below MIN_LANDING the stone tips off the needle and the mission fails.
+const MIN_LANDING = .5;
+const landing = () => contact ? Math.max(0, 1 - Math.abs(off) / tolNow()) : 0;
+const holdNow = () => tolNow() * (1 - MIN_LANDING);      // the same limit in pixels
+const percent = v => Math.floor(v * 100 + 1e-6) + '%';   // rounded down, so a 49.9% failure never reads 50%
+
+function setState(s) { state = s; t = 0; $('boosters').inert = s !== 'aim'; if (s === 'won' || s === 'aim' || s === 'home') setMusicLevel(); }
+
+function startLevel(n, keepMarks) {
+  levelNo = n;
+  if (!L || L.level !== n) L = makeLevel(n);
+  if (!keepMarks) marks = [];
+  placeStone();
+  save.last = n; persist();
+}
+
+function placeStone() {
+  // Start well away from the answer, on whichever side has more room.
+  const answer = PED_X - L.com.x;
+  let x = answer + L.startSide * L.startGap;
+  if (x < 95 || x > W - 95) x = answer - L.startSide * L.startGap;
+  Object.assign(body, { ax: 0, ay: 0, x, y: HOVER_Y, ang: 0, w: 0, vx: 0, vy: 0 });
+  glow = 0; appear = 0; ringFade = 0; dust = []; pendingWin = 0; contact = null; laser = 0; wide = false; windT = windX = 0;
+  setState('aim');
+  refreshBoosters();
+}
+
+function release() {
+  if (state !== 'aim') return;
+  setHint('');
+  const local = PED_X - body.x, u = underside(L.pts, local);
+  off = L.com.x - local;                      // + means the weight is right of the needle
+  contact = u ? { x: local, y: u.y } : null;
+  body.y = hoverY();
+  laser = 0;
+  if (daily) commitDaily();                   // recorded now, so reloading can't buy a second try
+  if (wide) { save.boost.wide--; persist(); refreshBoosters(); }
+  setState('drop');
+}
+const hoverY = () => HOVER_Y + (calm.matches ? 0 : Math.sin(clock * 1.7) * 5);
+
+function land() {
+  sfx.touch();
+  buzz(12);
+  Object.assign(body, { ax: contact.x, ay: contact.y, x: PED_X, y: TIP_Y, ang: 0 });
+  ringFade = 1;
+  const dir = off < 0 ? -1 : 1;
+  if (Math.abs(off) <= holdNow()) {
+    const k = Math.abs(off) / holdNow();
+    restAng = off / holdNow() * .035;             // an imprecise stone settles with a slight lean
+    body.w = dir * (.45 + 1.15 * k);
+    setState('wobble');
+  } else {
+    // Angular momentum about the needle is conserved through the impact (softened by the stone's give).
+    const rx = off, ry = L.com.y - contact.y, I = L.k2 + rx * rx + ry * ry;
+    body.w = .22 * body.vy * rx / I;
+    setState('tip');
+  }
+}
+
+function step(dt) {
+  t += dt;
+  if (laser > 0) laser -= dt / save.speed;    // always two real seconds
+  if (state === 'aim' && L.wind) {
+    windT += dt;
+    const w = windAt(windT);
+    body.x += w - windX; windX = w;
+  }
+  if (state === 'drop') {
+    body.vy += GRAV * dt;
+    body.y += body.vy * dt;
+    if (contact && body.y + contact.y >= TIP_Y) land();
+    else if (!contact && body.y + L.com.y > TIP_Y - 40) {
+      body.x += L.com.x; body.y += L.com.y; body.ax = L.com.x; body.ay = L.com.y;
+      body.w = off < 0 ? -.8 : .8; body.vx = off < 0 ? -40 : 40;
+      setState('fall');
+    }
+  } else if (state === 'wobble') {
+    // Damped oscillator: theta'' = -k(theta - rest) - c * theta'
+    const f = 13.4, z = .15;
+    body.w += (-f * f * (body.ang - restAng) - 2 * z * f * body.w) * dt;
+    body.ang += body.w * dt;
+    if (t >= HOLD) win();
+  } else if (state === 'tip') {
+    // Inverted pendulum: torque = m * g * (horizontal distance from needle to centre of mass)
+    const rx = L.com.x - contact.x, ry = L.com.y - contact.y;
+    const c = Math.cos(body.ang), s = Math.sin(body.ang);
+    const wx = rx * c - ry * s, wy = rx * s + ry * c;
+    body.w += GRAV * wx / (L.k2 + rx * rx + ry * ry) * dt;
+    body.ang += body.w * dt;
+    ringFade = Math.max(0, 1 - Math.abs(body.ang) / .35);
+    if (Math.abs(body.ang) > 1.1) {           // slips off the needle
+      Object.assign(body, { ax: L.com.x, ay: L.com.y, x: PED_X + wx, y: TIP_Y + wy,
+                            vx: -body.w * wy + Math.sign(wx) * 70, vy: body.w * wx });
+      setState('fall');
+    }
+  } else if (state === 'fall') {
+    body.vy += GRAV * dt;
+    body.x += body.vx * dt; body.y += body.vy * dt; body.ang += body.w * dt;
+    if (body.y > H + L.reach + 60) fail();
+  } else if (state === 'won') {
+    body.ang += (restAng - body.ang) * Math.min(1, dt * 12);
+    glow = Math.min(1, glow + dt * 2.6);
+    if (pendingWin && t > .55) { showResult(pendingWin); pendingWin = 0; }
+  }
+}
+
+function starsFor(o, tol) {
+  const k = Math.abs(o) / tol;
+  return k <= .36 ? 3 : k <= .43 ? 2 : 1;
+}
+
+let adGate = false;            // the next level is waiting behind an ad
+// A level opened by #link doesn't unlock the ones before it.
+function openNext(n) { if (n === save.unlocked) { save.unlocked = n + 1; persist(); } }
+
+// Banks a cleared level. Coins are paid only for improving on your best,
+// so replaying a solved stone can't be farmed.
+function bankLevel(stars) {
+  const n = levelNo, before = save.stars[n] || 0;
+  const earned = Math.max(0, coinsFor(stars) - coinsFor(before));
+  save.stars[n] = Math.max(before, stars);
+  save.best[n] = +Math.min(n in save.best ? save.best[n] : Infinity, missPct(Math.abs(off))).toFixed(3);
+  // A bullseye opens the next level outright. Anything less opens it after an ad
+  // (see goNext), unless it was open already or this build has no ads.
+  adGate = save.stars[n] < 3 && n >= save.unlocked && adsAvailable();
+  if (!adGate) openNext(n);
+  addCoins(earned);
+  offer = { coins: earned, claimed: false };
+}
+
+function win() {
+  const stars = starsFor(off, L.tol);         // always judged on the real tolerance, even with Wide Tip
+  if (!daily) bankLevel(stars);
+  setState('won');
+  pendingWin = stars;
+  sfx.win(stars);
+  buzz([20, 60, 20]);
+  if (!calm.matches) for (let i = 0; i < 16 + stars * 12; i++) {
+    const a = Math.random() * TAU, r = 60 + Math.random() * 60;
+    dust.push({ x: PED_X + Math.cos(a) * r, y: TIP_Y - 85 + Math.sin(a) * r, vx: Math.cos(a) * (20 + Math.random() * 70),
+                vy: Math.sin(a) * 50 - 40, life: 1, s: 1 + Math.random() * 2.6 });
+  }
+  refreshHud();
+}
+
+const missPct = px => {
+  const xs = L.pts.map(v => v.x);
+  return px / (Math.max(...xs) - Math.min(...xs)) * 100;
+};
+
+function fail() {
+  sfx.fall();
+  if (daily) { setState('over'); showDailyResult(); return; }
+  const right = off > 0;                      // weight was right of the needle
+  if (contact) marks.push({ x: contact.x, y: contact.y, dir: right ? 1 : -1 });
+  const close = Math.abs(off) < tolNow() * 1.6;
+  save.owed[levelNo] = {                      // saved, so leaving or reloading doesn't dodge the restart
+    title: !contact ? 'It missed the needle' : right ? 'It tipped right' : 'It tipped left',
+    score: percent(landing()),
+    tip: 'Move the stone ' + (close ? 'a touch ' : '') + (right ? 'left' : 'right') + '.'
+  };
+  persist();
+  setState('over');
+  showFailed();
+}
+
+/* ==================================================================
+   6. DRAWING
+   ================================================================== */
+// [hue, saturation, lightness] for plain stones
+const STONES = [[164, 30, 54], [212, 24, 60], [352, 42, 71], [38, 42, 69], [268, 28, 66], [14, 52, 63], [96, 24, 63]];
+const hsla = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+
+function trace(p) {
+  ctx.beginPath();
+  p.forEach((v, i) => i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y));
+  ctx.closePath();
+}
+
+// Cut-gem shading: sloped facets round a flat table, lit from the upper left.
+function facets(pts, table, paint, ang) {
+  const lx = Math.cos(-2.2 - ang), ly = Math.sin(-2.2 - ang);
+  for (let i = 0, n = pts.length; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], c = table[(i + 1) % n], d = table[i];
+    const ex = b.x - a.x, ey = b.y - a.y, len = Math.hypot(ex, ey);
+    trace([a, b, c, d]);
+    ctx.fillStyle = paint((ey * lx - ex * ly) / len);
+    ctx.fill();
+  }
+}
+
+function drawStone(S, ang) {
+  ctx.lineJoin = 'round';
+  if (S.parts) {
+    const hue = STONES[S.tint][0];
+    trace(S.pts); ctx.fillStyle = hsla(hue, 45, 82, .3); ctx.fill();
+    facets(S.pts, S.table, d => d > 0 ? `rgba(255,255,255,${.1 + d * .34})` : hsla(hue, 40, 26, .06 - d * .22), ang);
+    ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1; trace(S.table); ctx.stroke();
+
+    ctx.save(); trace(S.pts); ctx.clip();
+    for (const k of S.parts) if (k.kind === 'gold') {
+      const halo = ctx.createRadialGradient(k.hub.x, k.hub.y, 8, k.hub.x, k.hub.y, k.R ? k.R * 2.2 : 85);
+    halo.addColorStop(0, 'rgba(255,196,77,.5)'); halo.addColorStop(1, 'rgba(255,196,77,0)');
+      ctx.fillStyle = halo; ctx.fillRect(-200, -200, 400, 400);
+    }
+    ctx.restore();
+
+    for (const k of S.parts) {
+      if (k.kind === 'hollow') {              // a bubble: dark, unshaded, dashed rim
+        trace(k.pts); ctx.fillStyle = 'rgba(8,16,22,.5)'; ctx.fill();
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+        continue;
+      }
+      const iron = k.kind === 'iron';
+      trace(k.pts); ctx.fillStyle = iron ? '#3a414d' : '#dda237'; ctx.fill();
+      facets(k.pts, k.table, iron ? d => hsla(216, 14, 30 + d * 24) : d => hsla(40 + d * 5, 76, 49 + d * 23), ang);
+      trace(k.table); ctx.fillStyle = iron ? '#4d5564' : '#eec05a'; ctx.fill();
+      ctx.strokeStyle = iron ? 'rgba(214,224,240,.8)' : 'rgba(255,240,196,.75)'; ctx.lineWidth = 1.2; trace(k.pts); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.88)'; ctx.lineWidth = 2; trace(S.pts); ctx.stroke();
+  } else {
+    const [h, s, l] = STONES[S.tint];
+    trace(S.pts); ctx.fillStyle = hsla(h, s, l); ctx.fill();
+    facets(S.pts, S.table, d => hsla(h, s, l + d * 19), ang);
+    trace(S.table); ctx.fillStyle = hsla(h, s, l + 5); ctx.fill();
+    ctx.strokeStyle = hsla(h, s, Math.min(93, l + 25), .85); ctx.lineWidth = 2; trace(S.pts); ctx.stroke();
+  }
+}
+
+function drawNeedle() {
+  const y = TIP_Y;
+  // Ripples where it meets the water
+  ctx.strokeStyle = 'rgba(255,244,214,.3)'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 4; i++) {
+    const p = calm.matches ? i / 4 : (clock * .12 + i / 4) % 1;
+    ctx.globalAlpha = (1 - p) * .9;
+    ctx.beginPath(); ctx.ellipse(PED_X, H - 34, 28 + p * 190, 6 + p * 34, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const half = (pts, side, col) => {
+    ctx.beginPath(); ctx.moveTo(PED_X, y);
+    pts.forEach(([w, d]) => ctx.lineTo(PED_X + side * w, d));
+    ctx.lineTo(PED_X, H - 30); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  };
+  const shape = [[7, y + 62], [14, y + 70], [14, y + 80], [9, y + 88], [25, H - 34]];
+  half(shape, -1, '#f5cf74'); half(shape, 1, '#ae7622');
+  ctx.fillStyle = '#ffeab4'; ctx.fillRect(PED_X - 14, y + 70, 14, 10);
+  ctx.fillStyle = '#c98d30'; ctx.fillRect(PED_X, y + 70, 14, 10);
+  if (wide) {                                 // Wide Tip: a dish exactly as wide as the new tolerance
+    const w = holdNow();
+    ctx.beginPath(); ctx.moveTo(PED_X - w, y); ctx.lineTo(PED_X + w, y); ctx.lineTo(PED_X + 5, y + 15); ctx.lineTo(PED_X - 5, y + 15); ctx.closePath();
+    ctx.fillStyle = '#dda237'; ctx.fill();
+    ctx.fillStyle = '#ffeab4'; ctx.fillRect(PED_X - w, y, w * 2, 3);
+  }
+  // Glint
+  const r = 16 + glow * 26, g = ctx.createRadialGradient(PED_X, y, 0, PED_X, y, r);
+  g.addColorStop(0, 'rgba(255,236,175,.8)'); g.addColorStop(1, 'rgba(255,220,130,0)');
+  ctx.fillStyle = g; ctx.fillRect(PED_X - r, y - r, r * 2, r * 2);
+}
+
+function drawGuide() {
+  const local = PED_X - body.x, u = underside(L.pts, local);
+  const end = u ? body.y + u.y : 110;
+  ctx.setLineDash([3, 8]); ctx.lineCap = 'round'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,240,200,.75)';
+  ctx.beginPath(); ctx.moveTo(PED_X, TIP_Y - 10); ctx.lineTo(PED_X, end + 8); ctx.stroke();
+  ctx.setLineDash([]);
+  if (u) { ctx.fillStyle = '#ffe6a3'; ctx.beginPath(); ctx.arc(PED_X, end, 4.5, 0, TAU); ctx.fill(); }
+}
+
+// Plumb Line booster: the true centre of mass, for two seconds.
+function drawLaser() {
+  const x = body.x + L.com.x, y = body.y + L.com.y;
+  ctx.globalAlpha = Math.min(1, laser / .3);
+  ctx.lineCap = 'round';
+  for (const [w, c] of [[12, 'rgba(255,74,58,.2)'], [5, 'rgba(255,74,58,.5)'], [1.8, '#fff0ea']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x, body.y - L.reach - 6); ctx.lineTo(x, TIP_Y); ctx.stroke();
+  }
+  ctx.fillStyle = '#ff4a3a'; ctx.strokeStyle = '#fff0ea'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+// Earlier misses stay marked under the stone, each pointing towards the weight.
+function drawMarks() {
+  for (const m of marks.slice(-6)) {
+    const x = m.x, y = m.y + 13;
+    ctx.beginPath();
+    ctx.moveTo(x - m.dir * 5, y - 6); ctx.lineTo(x + m.dir * 6, y); ctx.lineTo(x - m.dir * 5, y + 6); ctx.closePath();
+    ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = 'rgba(30,20,10,.55)'; ctx.lineWidth = 1.5;
+    ctx.stroke(); ctx.fill();
+  }
+}
+
+// The countdown: an enso that closes over the 1.5 seconds.
+function drawRing() {
+  if (ringFade <= 0) return;
+  const done = state === 'won' ? 1 : Math.min(1, t / HOLD);
+  const r = L.reach + 24, cx = PED_X - contact.x, cy = TIP_Y - contact.y;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(-Math.PI / 2);
+  ctx.globalAlpha = ringFade; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,246,220,.2)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = state === 'won' ? '#ffd774' : '#fff3d3';
+  const N = 72;
+  for (let i = 0; i < N * done; i++) {        // brush stroke: pressure varies along the arc
+    const p = i / N, a = p * TAU;
+    ctx.lineWidth = 4 + 5 * Math.sin(Math.PI * Math.min(1, p * 1.25 + .05)) + 1.2 * Math.sin(p * 31);
+    ctx.beginPath(); ctx.arc(0, 0, r, a, Math.min(a + TAU / N + .012, done * TAU)); ctx.stroke();
+  }
+  ctx.restore();
+  if (state === 'wobble') {
+    ctx.fillStyle = '#fff3d3'; ctx.textAlign = 'center';
+    ctx.font = '22px Optima, Candara, "Noto Sans", "Segoe UI", sans-serif';
+    ctx.fillText(Math.max(0, HOLD - t).toFixed(1), cx, cy - r - 14);
+  }
+}
+
+function drawCentre() {                       // revealed only after a win
+  ctx.globalAlpha = glow;
+  const { x, y } = L.com;
+  ctx.strokeStyle = 'rgba(40,24,6,.6)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (const [c, w] of [['rgba(40,24,6,.6)', 5], ['#fff6da', 2]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU);
+    ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.moveTo(x, y - 14); ctx.lineTo(x, y + 14);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// What drifts through the air depends on the place.
+const AIR = {
+  petal:   { n: 11, fall: 24, drift: 5, color: 'rgba(255,226,206,.5)' },
+  leaf:    { n: 12, fall: 34, drift: 12, color: 'rgba(240,140,70,.75)' },
+  snow:    { n: 34, fall: 26, drift: 3, color: 'rgba(255,255,255,.75)' },
+  rain:    { n: 46, fall: 560, drift: -40, color: 'rgba(200,225,240,.28)' },
+  dust:    { n: 14, fall: -5, drift: 26, color: 'rgba(255,236,200,.5)' },
+  firefly: { n: 15, fall: -7, drift: 3, color: '#ffe9a0' }
+};
+function drawAir(dt, kind) {
+  if (calm.matches) return;
+  const A = AIR[kind];
+  while (petals.length < A.n) petals.push({ x: Math.random() * W, y: Math.random() * H, p: Math.random() * 9, s: 2 + Math.random() * 2.6 });
+  petals.length = A.n;
+  ctx.fillStyle = ctx.strokeStyle = A.color; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+  for (const p of petals) {
+    p.y += A.fall * (.5 + p.s * .16) * dt;
+    p.x += (A.drift + (kind === 'rain' ? 0 : Math.sin(clock * .8 + p.p) * 14)) * dt;
+    if (p.y > H + 12) { p.y = -8; p.x = Math.random() * W; } else if (p.y < -12) { p.y = H + 8; p.x = Math.random() * W; }
+    if (p.x > W + 8) p.x = -8; else if (p.x < -8) p.x = W + 8;
+    ctx.beginPath();
+    if (kind === 'rain') { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 1.2, p.y + 13); ctx.stroke(); continue; }
+    if (kind === 'firefly') {
+      const a = .35 + .65 * Math.max(0, Math.sin(clock * 1.6 + p.p * 4));
+      ctx.globalAlpha = a * .22; ctx.arc(p.x, p.y, p.s * 2.6, 0, TAU); ctx.fill();
+      ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * .5, 0, TAU);
+    } else if (kind === 'petal' || kind === 'leaf') ctx.ellipse(p.x, p.y, p.s, p.s * .5, clock * .7 + p.p, 0, TAU);
+    else ctx.arc(p.x, p.y, p.s * .5, 0, TAU);
+    ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+
+// Wind levels: streaks run with the gust, so its turn can be read before it comes.
+let gusts = 0;
+function drawWind(dt) {
+  const v = windAt(windT + .12) - windAt(windT), k = Math.min(1, Math.abs(v) / (L.wind.amp * .16));
+  gusts += v * dt * 60;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const x = (((i * 137 + gusts * (1 + i % 3 * .3)) % 560) + 560) % 560 - 55, y = 130 + i * 47 + (i % 2) * 14, w = 26 + i % 4 * 13;
+    ctx.globalAlpha = .34 * k;
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - 5, x + w, y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function draw(dt) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sky = state === 'home' ? 0 : daily ? dateSeed(daily) % SKIES.length : skyIndex(levelNo);
+  paintBackground(sky);
+  ctx.drawImage(bg, 0, 0);
+  if (bgFade > 0) {
+    ctx.globalAlpha = bgFade; ctx.drawImage(bgOld, 0, 0); ctx.globalAlpha = 1;
+    bgFade -= dt * 1.2;
+  }
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  drawAir(dt, SKIES[sky].air);
+  if (state === 'aim' && L.wind) drawWind(dt);
+
+  if (glow > 0) {
+    const cy = TIP_Y - 90, pulse = calm.matches ? 1 : 1 + Math.sin(clock * 2.4) * .05;
+    const g = ctx.createRadialGradient(PED_X, cy, 20, PED_X, cy, 225 * pulse);
+    g.addColorStop(0, `rgba(255,205,92,${.75 * glow})`); g.addColorStop(1, 'rgba(255,190,70,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, cy - 240, W, 480);
+  }
+  drawNeedle();
+  if (state === 'aim') { body.y = hoverY(); drawGuide(); }
+  if (contact && state !== 'aim' && state !== 'drop') drawRing();
+
+  ctx.save();
+  ctx.globalAlpha = state === 'aim' ? appear : 1;
+  ctx.translate(body.x, body.y); ctx.rotate(body.ang); ctx.translate(-body.ax, -body.ay);
+  drawStone(L, body.ang);
+  if (state === 'aim') drawMarks();
+  if (glow > 0) {
+    ctx.globalAlpha = glow;
+    for (const [w, a] of [[14, .16], [8, .3], [3, 1]]) {
+      ctx.strokeStyle = `rgba(255,212,106,${a})`; ctx.lineWidth = w; trace(L.pts); ctx.stroke();
+    }
+    if (state === 'won') drawCentre();
+  }
+  ctx.restore();
+  if (state === 'aim' && laser > 0) drawLaser();
+
+  for (const d of dust) {
+    d.life -= dt * .6; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 14 * dt;
+    if (d.life <= 0) continue;
+    ctx.globalAlpha = d.life; ctx.fillStyle = '#ffe199';
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.s, 0, TAU); ctx.fill();
+  }
+  dust = dust.filter(d => d.life > 0);
+  ctx.globalAlpha = 1;
+}
+
+/* ==================================================================
+   7. ADS
+   Everything the game needs from an ad network goes through here.
+   With @capacitor-community/admob v9+ installed in a Capacitor build it is
+   picked up automatically; in a browser a clearly labelled test ad stands in.
+   ================================================================== */
+const AD_TEST_MODE = true;     // browser builds only: set false to hide all ad buttons on a public web page
+const TEST_UNITS = {           // Google's public test units: used by debug builds, so testing never touches real ads
+  android: 'ca-app-pub-3940256099942544/5224354917',
+  ios: 'ca-app-pub-3940256099942544/1712485313'
+};
+const LIVE_UNITS = {           // used by release builds
+  android: 'ca-app-pub-8116907708532452/2839786177',
+  ios: ''                      // add the iOS rewarded unit here if the game is ever built for iPhone
+};
+const adUnit = () => (Capacitor.DEBUG ? TEST_UNITS : LIVE_UNITS)[Capacitor.getPlatform()];
+const native = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const adMob = () => native() && Capacitor.Plugins && Capacitor.Plugins.AdMob || null;
+const adsAvailable = () => !!adMob() || (AD_TEST_MODE && !native());
+const adsAreTest = () => adUnit() === TEST_UNITS[Capacitor.getPlatform()];
+let adReady = null, adLoad = null, adBusy = false;
+
+// AD_SDK_HOOK: ask for consent, then start the SDK. Resolves true once ads may be requested;
+// after a failure (such as starting offline) the next ad request tries again.
+function adInit() {
+  const sdk = adMob();
+  if (!sdk) return Promise.resolve(false);
+  if (!adReady) adReady = (async () => {
+    try {
+      let info = await sdk.requestConsentInfo();
+      if (info.isConsentFormAvailable && info.status === 'REQUIRED') info = await sdk.showConsentForm();
+      $('privacy').hidden = info.privacyOptionsRequirementStatus !== 'REQUIRED';
+      if (!info.canRequestAds && !adsAreTest()) throw new Error('No consent to request ads');
+    } catch (e) {
+      // Google's test app has no consent message set up. Real ads never load without an answer.
+      if (!adsAreTest()) throw e;
+    }
+    await sdk.initialize();
+    return true;
+  })().catch(() => { adReady = null; return false; });
+  return adReady;
+}
+
+// AD_SDK_HOOK: load the next rewarded ad ahead of time. Resolves true when one is ready.
+function adPreload() {
+  if (!adLoad) adLoad = (async () => {
+    try {
+      if (!await adInit()) throw new Error('Ads not started');
+      await adMob().prepareRewardVideoAd({ adId: adUnit() });
+      return true;
+    } catch (e) { adLoad = null; return false; }
+  })();
+  return adLoad;
+}
+
+// The reward arrives while the ad is still on screen; this resolves once it has been closed.
+async function adClosed() {
+  const sdk = adMob();
+  let done, handle = null;
+  const closed = new Promise(ok => { done = ok; });
+  if (sdk.addListener) handle = await sdk.addListener('onRewardedVideoAdDismissed', done); else done();
+  return { wait: () => Promise.race([closed, new Promise(ok => setTimeout(ok, 600000))]), stop: () => handle && handle.remove() };
+}
+
+// AD_SDK_HOOK: show a rewarded ad. Resolves 'earned', 'cancelled' or 'unavailable'.
+// placement is 'double_coins' or 'refill_<booster>', for analytics or separate ad units.
+async function showRewardedAd(placement) {
+  if (adBusy) return 'cancelled';
+  adBusy = true; setMusicLevel();
+  try {
+    if (!adMob()) return adsAvailable() ? await showTestAd() : 'unavailable';
+    if (!await adPreload()) return 'unavailable';
+    adLoad = null;
+    const screen = await adClosed();
+    try { await adMob().showRewardVideoAd(); await screen.wait(); return 'earned'; }
+    catch (e) { return e && e.code === 'REWARDED_AD_CANCELLED' ? 'cancelled' : 'unavailable'; }
+    finally { screen.stop(); adPreload(); }
+  } finally { adBusy = false; setMusicLevel(); }
+}
+
+// AD_SDK_HOOK: reward for "Watch ad" in the refill sheet.
+async function adRefillBooster(id) {
+  const result = await showRewardedAd('refill_' + id);
+  if (result === 'earned') grantBooster(id, BOOSTERS[id].adGives);
+  return result;
+}
+
+// AD_SDK_HOOK: reward for "Watch ad" after a failed drop: the level restarts without costing coins.
+async function adRetryLevel() {
+  const n = levelNo, result = await showRewardedAd('retry_level');
+  if (result === 'earned') restartLevel(n);
+  return result;
+}
+
+// AD_SDK_HOOK: "Next level" after a failed mission, or a win that wasn't a bullseye.
+// If no ad can be loaded the player moves on anyway: a network problem never blocks progress.
+async function adNextLevel() {
+  const n = levelNo, result = await showRewardedAd('next_level');
+  if (result !== 'cancelled') { openNext(n); play(n + 1); }
+  return result;
+}
+
+// AD_SDK_HOOK: reward for the "2x coins" button on the result panel.
+async function adDoubleCoins() {
+  const o = offer;
+  if (!o || o.claimed || !o.coins) return 'cancelled';
+  const result = await showRewardedAd('double_coins');
+  if (result === 'earned') {
+    o.claimed = true;
+    if (o.daily) o.daily.doubled = true;
+    addCoins(o.coins);
+  }
+  return result;
+}
+
+function showTestAd() {
+  return new Promise(done => {
+    const back = document.activeElement;
+    let left = 3;
+    const tick = () => {
+      $('testAdInfo').textContent = left ? 'A real ad will play here. Reward in ' + left + '.' : 'Reward earned.';
+      $('testAdClose').textContent = left ? 'Close without reward' : 'Collect reward';
+    };
+    const timer = setInterval(() => { if (left) { left--; tick(); } }, 1000);
+    tick();
+    $('testAd').hidden = false; $('testAdClose').focus();
+    $('testAdClose').onclick = () => {
+      clearInterval(timer); $('testAd').hidden = true;
+      if (back) back.focus({ preventScroll: true });
+      done(left ? 'cancelled' : 'earned');
+    };
+  });
+}
+
+/* ==================================================================
+   8. COINS & BOOSTERS
+   ================================================================== */
+const RETRY_PRICE = 10;        // coins to restart a level after a failed drop
+const BULLSEYE_BONUS = 10;     // extra coins for a 3-star drop
+const coinsFor = stars => stars * 5 + (stars === 3 ? BULLSEYE_BONUS : 0);
+const BOOSTERS = {
+  plumb: { name: 'Plumb Line', about: 'Shows the true centre of mass for 2 seconds.', price: 40, adGives: 2 },
+  wide:  { name: 'Wide Tip', about: 'Makes the needle more forgiving for one drop.', price: 40, adGives: 2 },
+  skip:  { name: 'Skip Level', about: 'Opens the next level straight away.', price: 100, adGives: 1 }
+};
+const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 7h6v6H7z"/></svg>';
+let offer = null;              // coins the result panel can double
+let refillId = null;
+
+function addCoins(n) {
+  if (!n) return;
+  save.coins += n; persist(); refreshCoins();
+}
+function refreshCoins() {
+  document.querySelectorAll('[data-coins]').forEach(e => { e.textContent = save.coins < 10000 ? save.coins : Math.floor(save.coins / 1000) + 'k'; });
+}
+function grantBooster(id, n) { save.boost[id] += n; persist(); refreshBoosters(); sfx.coin(); }
+
+function refreshBoosters() {
+  document.querySelectorAll('.boost').forEach(b => {
+    const id = b.dataset.boost, n = save.boost[id], tag = b.querySelector('b');
+    tag.textContent = n || '+';
+    tag.classList.toggle('empty', !n);
+    b.setAttribute('aria-label', BOOSTERS[id].name + ', ' + (n ? n + ' left' : 'none left, get more'));
+    if (id === 'wide') b.setAttribute('aria-pressed', wide);
+  });
+}
+
+function useBooster(id) {
+  if (state !== 'aim' || daily) return;
+  if (id === 'skip' && levelNo !== save.unlocked) return play(levelNo + 1);   // already open: costs nothing
+  if (id === 'plumb' && laser > 0) return;
+  if (id === 'wide' && wide) { wide = false; setHint(''); refreshBoosters(); return; }
+  if (!save.boost[id]) return openRefill(id);
+  if (id === 'plumb') { save.boost.plumb--; laser = LASER_TIME; }
+  if (id === 'wide') { wide = true; setHint('Wide Tip is on for this drop.'); }   // spent on release
+  if (id === 'skip') { save.boost.skip--; save.unlocked = levelNo + 1; }
+  persist(); refreshBoosters();
+  if (id === 'skip') play(levelNo + 1);
+  canvas.focus({ preventScroll: true });
+}
+
+function openRefill(id) {
+  const b = BOOSTERS[id];
+  refillId = id;
+  $('refillTitle').textContent = 'Get more: ' + b.name;
+  $('refillInfo').textContent = b.about;
+  $('refillAd').textContent = 'Watch an ad, get ' + b.adGives;
+  $('refillAd').hidden = !adsAvailable();
+  $('refillBuy').innerHTML = 'Buy 1 for ' + COIN + ' ' + b.price;
+  $('refillBuy').disabled = save.coins < b.price;
+  $('refill').hidden = false;
+  ($('refillAd').hidden ? $('refillClose') : $('refillAd')).focus();
+}
+function closeRefill() { $('refill').hidden = true; canvas.focus({ preventScroll: true }); }
+
+/* ==================================================================
+   9. DAILY DROP
+   One stone per calendar date (the player's local date), one try.
+   ================================================================== */
+const DAILY_LEVEL = 80;        // difficulty the daily stone is built at
+const GAME_URL = '';           // optional: store or web link added to shared scores
+const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const addDays = (key, n) => { const [y, m, d] = key.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n)); };
+const today = () => dayKey(new Date());
+const dateSeed = key => +key.replace(/-/g, '');            // 2026-01-31 -> 20260131
+
+// Tomorrow's date can already be played after flying west across midnight.
+const dailyDone = () => !!save.daily && (save.daily.date === today() || save.daily.date === addDays(today(), 1));
+const streakNow = () => save.daily && (dailyDone() || save.daily.date === addDays(today(), -1)) ? save.daily.streak : 0;
+const dayCount = n => n + ' day streak';
+
+function openDaily() {
+  const done = dailyDone();
+  daily = done ? save.daily.date : today();
+  L = makeLevel(DAILY_LEVEL, dateSeed(daily), true);
+  L.level = 'daily';
+  marks = [];
+  placeStone();
+  showPlay();
+  if (done) showFinishedDaily();
+  else setHint('One stone, one drop. Take your time.');
+}
+
+function commitDaily() {
+  const won = !!contact && Math.abs(off) <= holdNow(), stars = won ? starsFor(off, L.tol) : 0;
+  const kept = save.daily && save.daily.date === addDays(daily, -1);
+  save.daily = { date: daily, off, stars, streak: kept ? save.daily.streak + 1 : 1, coins: coinsFor(stars) * 2, doubled: false };
+  save.coins += save.daily.coins;             // shown once the stone has settled
+  persist();
+}
+
+// Re-opening today's daily shows how the stone ended up.
+function showFinishedDaily() {
+  const local = L.com.x - save.daily.off, u = underside(L.pts, local);
+  off = save.daily.off;
+  contact = u ? { x: local, y: u.y } : null;
+  if (save.daily.stars) {
+    restAng = off / holdNow() * .035; ringFade = 1; glow = 1;
+    Object.assign(body, { ax: contact.x, ay: contact.y, x: PED_X, y: TIP_Y, ang: restAng });
+    setState('won');
+  } else {
+    body.y = H * 3;
+    setState('over');
+  }
+  showDailyResult();
+}
+
+
+
+function showDailyResult() {
+  const d = save.daily;
+  setHint('');
+  refreshCoins();
+  offer = { coins: d.coins, claimed: d.doubled, daily: d };
+  openResult(d.stars, d.stars ? TITLES[d.stars] : 'Mission failed',
+    'Landing ' + percent(landing()) + ', ' + dayCount(d.streak));
+}
+
+function shareText() {
+  const d = save.daily;
+  return ['SUPREME BALANCE Daily ' + d.date,
+          'Landing ' + percent(landing()) + ' ' + '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars),
+          (d.stars ? 'Balanced' : 'Tipped over') + ', ' + dayCount(d.streak),
+          GAME_URL].filter(Boolean).join('\n');
+}
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch (e) { /* older or insecure context */ }
+  const box = document.createElement('textarea');
+  box.value = s; box.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(box); box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  box.remove();
+  return ok;
+}
+
+/* ==================================================================
+   10. INTERFACE
+   ================================================================== */
+function setHint(s) { $('hint').textContent = s; }
+const starHtml = n => [1, 2, 3].map(i => i <= n ? '<b>★</b>' : '★').join('');
+
+function refreshHud() {
+  const [y, m, d] = (daily || today()).split('-').map(Number);
+  $('lvl').textContent = daily ? 'Daily, ' + new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'Level ' + levelNo;
+  const s = daily ? 0 : save.stars[levelNo] || 0;
+  $('hudStars').innerHTML = s ? starHtml(s) : '';
+  $('hudStars').setAttribute('aria-label', s ? 'Best: ' + s + ' of 3 stars' : '');
+  const kinds = [...new Map((L.parts || []).map(p => [p.kind, p.ratio]))];
+  $('legend').innerHTML = kinds.length === 1 && kinds[0][0] === 'gold' ? `<span><i></i>Gold weighs ${kinds[0][1]}× glass</span>`
+    : kinds.map(([k, w]) => `<span><i class="${k}"></i>${k[0].toUpperCase() + k.slice(1)} ${w}×</span>`).join('');
+  $('waves').style.display = save.muted ? 'none' : '';
+  $('cross').style.display = save.muted ? '' : 'none';
+  $('mute').setAttribute('aria-label', save.muted ? 'Turn sound on' : 'Turn sound off');
+}
+
+function showPlay() {
+  $('home').hidden = $('levels').hidden = $('result').hidden = $('failed').hidden = $('refill').hidden = true;
+  $('hud').hidden = $('hint').hidden = false;
+  $('boosters').hidden = !!daily;             // the daily is the same for everyone: no boosters
+  refreshHud(); refreshCoins();
+}
+
+function play(n) {
+  daily = null;
+  startLevel(n);
+  showPlay();
+  setHint(n === 1 ? 'Drag the stone over the needle, then let go.'
+        : n === 2 ? 'Wide is not the same as heavy. Look for where most of the stone is.'
+        : n === DUAL_FROM ? 'This stone has a heart of gold. It pulls the balance towards it.'
+        : n === MULTI_FROM ? 'More than one heart from here on. Weigh them against each other.'
+        : n === WIND_FROM ? 'Wind rocks this stone. Watch the sway and pick your moment.'
+        : n === IRON_FROM ? 'The dark piece is iron. Small, but twelve times as heavy as glass.'
+        : n === HOLLOW_FROM ? 'The dashed space is hollow. It weighs nothing, so the balance moves away.'
+        : n > 1 && (n - 1) % SKY_EVERY === 0 ? 'Welcome to ' + SKIES[skyIndex(n)].name + '.'
+        : '');
+  canvas.focus({ preventScroll: true });
+  if (save.owed[n]) { body.y = H * 3; setState('over'); showFailed(); }
+}
+
+function showHome() {
+  daily = null; laser = 0; wide = false; ringFade = 0; pendingWin = 0; dust = [];
+  for (const id of ['hud', 'hint', 'boosters', 'result', 'failed', 'levels', 'refill']) $(id).hidden = true;
+  $('home').hidden = false;
+  L = makeLevel(0);                           // not a playable level, so it spoils nothing
+  contact = { x: L.com.x, y: underside(L.pts, L.com.x).y };
+  Object.assign(body, { ax: contact.x, ay: contact.y, x: PED_X, y: TIP_Y, ang: 0 });
+  glow = .55; setState('home');
+  $('play').textContent = save.unlocked > 1 ? 'Continue level ' + save.last : 'Begin';
+  const n = streakNow();
+  $('dailyNote').textContent = (dailyDone() ? 'Done. ' : '') + (n ? dayCount(n) : 'One try a day');
+  refreshCoins();
+}
+
+const TITLES = ['', 'Just holding', 'Steady', 'Bullseye'];
+const AD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.200v5.600l4.800-2.800z"/></svg>';
+function openResult(stars, title, info) {
+  $('resStars').innerHTML = starHtml(stars);
+  $('resStars').setAttribute('aria-label', stars + ' of 3 stars');
+  $('resTitle').textContent = title;
+  $('resInfo').textContent = info + (offer.coins ? ', +' + offer.coins + ' coins' : '');
+  $('retry').hidden = $('next').hidden = !!daily;
+  const gate = adGate && !daily;
+  if (gate) $('resInfo').textContent += '\nRetry for a bullseye, or watch an ad to move on.';
+  $('next').innerHTML = (gate ? AD_ICON : '') + 'Next level';
+  $('next').setAttribute('aria-label', gate ? 'Watch an ad, then next level' : 'Next level');
+  $('resHome').hidden = $('share').hidden = !daily;
+  $('share').textContent = 'Share score';
+  refreshDouble();
+  $('result').hidden = false;
+  $(daily ? 'share' : 'next').focus({ preventScroll: true });
+}
+function refreshDouble() {
+  const b = $('double');
+  b.hidden = !offer.coins || (!offer.claimed && !adsAvailable());
+  b.disabled = offer.claimed;
+  b.innerHTML = offer.claimed ? 'Doubled' : '2× ' + COIN + (adGate && !daily ? '' : ' coins');
+  b.setAttribute('aria-label', offer.claimed ? 'Coins doubled' : 'Watch an ad to double the coins');
+}
+function showResult(stars) {
+  if (daily) return showDailyResult();
+  // save.best holds the best drop as % of the stone's width off centre
+  const now = percent(landing()), best = percent(Math.max(0, 1 - save.best[levelNo] / missPct(L.tol)));
+  openResult(stars, TITLES[stars], 'Landing ' + now + (parseInt(best) > parseInt(now) + 1 ? ', your best is ' + best : ''));
+}
+
+/* After a failed drop: restart for coins, or for an ad. Someone with too few coins
+   and no ad to watch restarts free, so nobody is ever locked out of the game. */
+function showFailed(noAd = false) {
+  const why = save.owed[levelNo], rich = save.coins >= RETRY_PRICE, ads = adsAvailable() && !noAd, free = !rich && !ads;
+  setHint('');
+  $('failInfo').textContent = noAd ? NO_AD.split('.')[0] + '.' + (free ? ' This retry is free.' : '')
+    : why.title + (why.score ? '.\nLanding ' + why.score + ', you need ' + percent(MIN_LANDING) : '') + '.\n' + why.tip;
+  $('failAd').hidden = !ads; $('failAd').disabled = false;
+  $('failAd').innerHTML = AD_ICON + 'Retry free';
+  $('failAd').setAttribute('aria-label', 'Watch an ad to retry free');
+  $('failPay').innerHTML = free ? 'Retry free' : 'Retry ' + COIN + ' ' + RETRY_PRICE;
+  $('failPay').disabled = !rich && !free;
+  $('failPay').classList.toggle('primary', rich || free);
+  $('failAd').classList.toggle('primary', !rich);
+  // Moving on costs an ad, unless the next level is already open.
+  adGate = levelNo >= save.unlocked && adsAvailable();
+  $('failNext').innerHTML = (adGate ? AD_ICON : '') + 'Next level';
+  $('failNext').setAttribute('aria-label', adGate ? 'Watch an ad, then next level' : 'Next level');
+  $('failed').hidden = false;
+  (rich || free ? $('failPay') : $('failAd')).focus({ preventScroll: true });
+}
+function restartLevel(n) {
+  const why = save.owed[n];
+  delete save.owed[n]; persist();
+  sfx.coin();
+  startLevel(n, true);                        // keeps the arrows from earlier drops
+  showPlay();
+  setHint(why ? why.tip : '');
+  canvas.focus({ preventScroll: true });
+}
+
+/* Level grid: at least 1000 levels, and it keeps growing past that. */
+const tiles = [], heads = [];
+function buildGrid() {
+  const total = Math.max(1000, Math.ceil((save.unlocked + 25) / 100) * 100);
+  let set = heads.length ? heads[heads.length - 1].set : null;
+  for (let n = tiles.length + 1; n <= total; n++) {
+    if ((n - 1) % SKY_EVERY === 0) {
+      const h = document.createElement('h3');
+      set = document.createElement('div'); set.className = 'set';
+      h.append(document.createElement('span'), document.createElement('span'));
+      heads.push({ h, set, from: n });
+      $('grid').append(h, set);
+    }
+    const b = document.createElement('button');
+    b.className = 'tile'; b.dataset.n = n;
+    set.append(b); tiles.push(b);
+  }
+}
+function openLevels() {
+  buildGrid();
+  const cur = state === 'home' || daily ? save.last : levelNo;
+  let sum = 0;
+  tiles.forEach((b, i) => {
+    const n = i + 1, s = save.stars[n] || 0, open = n <= save.unlocked || s > 0;
+    sum += s;
+    const key = s + '|' + open + '|' + (n === cur);
+    if (b.dataset.k === key) return;
+    b.dataset.k = key;
+    b.disabled = !open;
+    b.classList.toggle('now', n === cur);
+    b.innerHTML = n + (open ? `<span class="stars">${starHtml(s)}</span>` : '');
+    b.setAttribute('aria-label', `Level ${n}, ${open ? s + ' of 3 stars' : 'locked'}`);
+  });
+  heads.forEach(({ h, from }, i) => {
+    const to = i + 1 < heads.length ? heads[i + 1].from - 1 : tiles.length;
+    let got = 0;
+    for (let n = from; n <= to; n++) got += save.stars[n] || 0;
+    h.children[0].textContent = `${SKIES[skyIndex(from)].name}, ${from}–${to}`;
+    h.children[1].textContent = `${got} / ${(to - from + 1) * 3}`;
+  });
+  $('total').textContent = '★ ' + sum;
+  $('levels').hidden = false;
+  const tile = tiles[cur - 1];
+  if (tile) {
+    $('grid').scrollTop += tile.getBoundingClientRect().top - $('grid').getBoundingClientRect().top - $('grid').clientHeight * .4;
+    if (!tile.disabled) tile.focus({ preventScroll: true });
+  }
+}
+
+$('play').onclick = () => { wakeAudio(); play(save.last); };
+$('homeLevels').onclick = $('toLevels').onclick = () => { wakeAudio(); openLevels(); };
+$('closeLevels').onclick = () => { $('levels').hidden = true; };
+$('grid').onclick = e => {
+  const b = e.target.closest('.tile');
+  if (b && !b.disabled) play(+b.dataset.n);
+};
+$('daily').onclick = () => { wakeAudio(); openDaily(); };
+$('failPay').onclick = () => {
+  if (save.coins >= RETRY_PRICE) addCoins(-RETRY_PRICE);
+  restartLevel(levelNo);
+};
+$('failAd').onclick = async () => {
+  $('failAd').disabled = true;
+  const result = await adRetryLevel();
+  if (result !== 'earned') showFailed(result === 'unavailable');
+};
+$('resHome').onclick = $('failHome').onclick = $('levelsHome').onclick = showHome;
+$('boosters').onclick = e => {
+  const b = e.target.closest('.boost');
+  if (b) { wakeAudio(); useBooster(b.dataset.boost); }
+};
+/* Settings. The game pauses behind the panel. */
+let settingsFrom = null;
+function refreshSettings() {
+  $('speedOut').textContent = save.speed < 1 ? 'Calmer' : save.speed > 1 ? 'Quicker' : 'Normal';
+  document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === save.speed));
+  for (const k of ['music', 'sfx']) {
+    const v = save.muted ? 0 : Math.round(save[k] * 100);
+    $(k).value = v; $(k + 'Out').textContent = v ? v + '%' : 'Off';
+  }
+  $('buzz').setAttribute('aria-checked', save.buzz); $('buzz').textContent = save.buzz ? 'On' : 'Off';
+}
+$('homeSettings').onclick = $('hudSettings').onclick = e => {
+  wakeAudio(); settingsFrom = e.currentTarget;
+  refreshSettings(); $('settings').hidden = false; $('settingsClose').focus();
+};
+function closeSettings() {
+  $('settings').hidden = true;
+  (state === 'home' ? settingsFrom : canvas).focus({ preventScroll: true });
+}
+$('settingsClose').onclick = closeSettings;
+$('privacy').onclick = () => adMob() && adMob().showPrivacyOptionsForm().catch(() => {});   // shown only where the law asks for it
+$('settings').onclick = e => { if (e.target === $('settings')) closeSettings(); };
+$('speed').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { save.speed = +b.dataset.v; persist(); refreshSettings(); }
+};
+for (const k of ['music', 'sfx']) {
+  $(k).oninput = () => {
+    if (save.muted) { save.muted = false; save[k === 'music' ? 'sfx' : 'music'] = 0; }   // moving one slider only wakes that one
+    save[k] = $(k).value / 100;
+    persist(); refreshSettings(); setMusicLevel();
+    if (music) scheduleMusic();
+    if (L && state !== 'home') refreshHud();
+  };
+}
+$('sfx').onchange = () => sfx.touch();        // a sample at the new volume
+$('buzz').onclick = () => { save.buzz = !save.buzz; persist(); refreshSettings(); buzz(20); };
+
+const NO_AD = 'No ad is ready right now. Try again in a moment.';
+$('refillAd').onclick = async () => {
+  $('refillAd').disabled = true;
+  const result = await adRefillBooster(refillId);
+  $('refillAd').disabled = false;
+  if (result === 'earned') closeRefill();
+  else if (result === 'unavailable') $('refillInfo').textContent = NO_AD;
+};
+$('refillBuy').onclick = () => {
+  const price = BOOSTERS[refillId].price;
+  if (save.coins < price) return;
+  addCoins(-price); grantBooster(refillId, 1); closeRefill();
+};
+$('refillClose').onclick = closeRefill;
+$('double').onclick = async () => {
+  const o = offer;
+  $('double').disabled = true;
+  const result = await adDoubleCoins();
+  if (o !== offer) return;                    // the panel has moved on
+  refreshDouble();
+  if (result === 'earned') { sfx.coin(); $('resInfo').textContent = $('resInfo').textContent.replace('+' + o.coins + ' coins', '+' + o.coins * 2 + ' coins'); }
+  else if (result === 'unavailable') $('resInfo').textContent = NO_AD;
+};
+$('share').onclick = async () => {
+  const ok = await copyText(shareText());
+  $('share').textContent = ok ? 'Copied' : 'Copy failed';
+  setTimeout(() => { $('share').textContent = 'Share score'; }, 1800);
+};
+$('retry').onclick = () => play(levelNo);
+$('next').onclick = $('failNext').onclick = () => {
+  if (adGate) adNextLevel(); else { openNext(levelNo); play(levelNo + 1); }
+};
+$('mute').onclick = () => { save.muted = !save.muted; persist(); wakeAudio(); setMusicLevel(); if (music) scheduleMusic(); refreshHud(); canvas.focus({ preventScroll: true }); };
+
+/* Drag anywhere, release to drop (touch, pen and mouse). */
+let drag = null;
+const clampX = x => Math.max(70, Math.min(W - 70, x));
+canvas.addEventListener('pointerdown', e => {
+  wakeAudio();
+  if (state !== 'aim' || drag || e.button > 0) return;
+  drag = { id: e.pointerId, px: e.clientX, x: body.x - windX, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('dragging');
+});
+function followFinger(e) {
+  if (!drag || e.pointerId !== drag.id || state !== 'aim') return;
+  const dx = (e.clientX - drag.px) / scale;
+  if (Math.abs(dx) > 3) drag.moved = true;
+  if (drag.moved) body.x = clampX(drag.x + dx) + windX;
+}
+canvas.addEventListener('pointermove', followFinger);
+function endDrag(e, drop) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drop) followFinger(e);                  // the lift-off point counts, even after a quick drag
+  const moved = drag.moved;
+  drag = null; canvas.classList.remove('dragging');
+  if (state !== 'aim' || !drop) return;
+  if (moved) release(); else setHint('Drag the stone sideways, then let go to drop it.');
+}
+canvas.addEventListener('pointerup', e => endDrag(e, true));
+canvas.addEventListener('pointercancel', e => endDrag(e, false));
+
+addEventListener('keydown', e => {
+  if (adBusy) return;
+  if (!$('settings').hidden) { if (e.key === 'Escape') closeSettings(); return; }
+  if (!$('refill').hidden) { if (e.key === 'Escape') closeRefill(); return; }
+  if (e.key === 'Escape') {
+    if (!$('levels').hidden) $('levels').hidden = true;
+    else if (state !== 'home') openLevels();
+    return;
+  }
+  if (document.activeElement !== canvas || state !== 'aim' || drag || !$('levels').hidden) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    body.x = clampX(body.x + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 2));
+    e.preventDefault();
+  } else if (e.key === ' ' && !e.repeat) { wakeAudio(); release(); e.preventDefault(); }
+});
+
+/* ==================================================================
+   11. MAIN LOOP
+   ================================================================== */
+let prev = 0, acc = 0;
+const STEP = 1 / 240;
+function frame(now) {
+  const dt = Math.min(.05, (now - prev) / 1000 || 0);
+  prev = now;
+  if ($('levels').hidden) {                   // paused while the level list is open
+    const paused = !$('settings').hidden;
+    clock += dt; if (!paused) acc += dt * save.speed;
+    appear = Math.min(1, appear + dt * 4);
+    if (state === 'home' && !calm.matches) body.ang = Math.sin(clock * 1.1) * .022;
+    while (acc >= STEP) { step(STEP); acc -= STEP; }
+    draw(dt);
+  }
+  requestAnimationFrame(frame);
+}
+
+showHome();
+resize();
+if (adMob()) adPreload();
+// Android back button: close whatever is open, then go home, then leave the app.
+if (native() && Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('backButton', () => {
+  if (adBusy) return;
+  if (!$('settings').hidden) closeSettings();
+  else if (!$('refill').hidden) closeRefill();
+  else if (!$('levels').hidden) $('levels').hidden = true;
+  else if (state !== 'home') showHome();
+  else Capacitor.Plugins.App.exitApp();
+});
+// Browsers only allow sound after a touch or key press.
+addEventListener('pointerup', wakeAudio);
+addEventListener('keydown', wakeAudio);
+// Go quiet when the app is in the background.
+addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+// A tab left open overnight should offer the new day's stone.
+addEventListener('visibilitychange', () => { if (!document.hidden && state === 'home' && $('levels').hidden) showHome(); });
+addEventListener('resize', resize);
+// Adding #250 to the address opens that level directly.
+const jump = () => { const n = parseInt(location.hash.slice(1), 10); if (n >= 1 && n <= 99999) play(n); };
+addEventListener('hashchange', jump);
+jump();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+www/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Firebase service account keys: never share these
+*service-account*.json
+*firebase-adminsdk*.json
+.firebase/
+*.log

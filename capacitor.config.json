@@ -1,0 +1,11 @@
+{
+  "appId": "com.supremebalance.game",
+  "appName": "Supreme Balance",
+  "webDir": "www",
+  "backgroundColor": "#132a30",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

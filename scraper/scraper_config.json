@@ -1,0 +1,42 @@
+{
+  "_help": "See README.md in this folder. Only use a website or API whose terms allow this, ideally your affiliate network's own coupon feed.",
+  "auto_publish": false,
+  "default_coin_cost": 250,
+  "timezone": "+05:30",
+  "sources": [
+    {
+      "name": "my-coupon-site",
+      "enabled": true,
+      "url": "TODO: INSERT_TARGET_WEBSITE_URL_AND_AUTH_HERE",
+      "auth": {
+        "header": "Authorization",
+        "value": "TODO: INSERT_TARGET_WEBSITE_URL_AND_AUTH_HERE"
+      },
+      "type": "html",
+      "html": {
+        "item": ".coupon-card",
+        "fields": {
+          "brand": ".brand-name",
+          "title": ".offer-title",
+          "code": { "selector": ".coupon-code", "attr": "data-code" },
+          "description": ".offer-description",
+          "terms": ".terms",
+          "affiliate_url": { "selector": "a.offer-link", "attr": "href" },
+          "expires_at": ".expiry-date"
+        }
+      },
+      "json": {
+        "items": "data.coupons",
+        "fields": {
+          "brand": "store_name",
+          "title": "title",
+          "code": "coupon_code",
+          "description": "description",
+          "terms": "terms",
+          "affiliate_url": "tracking_link",
+          "expires_at": "end_date"
+        }
+      }
+    }
+  ]
+}
