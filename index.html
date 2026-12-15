@@ -607,6 +607,7 @@ function wakeAudio() {
   }
   if (audio && audio.state !== 'running') audio.resume();
   if (audio && !music) startMusic();
+  loadVoice();
 }
 function tone(freq, dur, gain, { type = 'sine', to = freq, delay = 0 } = {}) {
   if (!audio || save.muted || !save.sfx) return;
@@ -630,8 +631,27 @@ const sfx = {
   touch() { tone(190, .16, .3, { to: 90 }); tone(920, .07, .07, { type: 'triangle' }); },
   win(stars) { [220, 277.2, 329.6].slice(0, stars).forEach((f, i) => bowl(f, .17, i * .16)); },
   coin() { tone(880, .12, .08); tone(1318, .3, .08, { delay: .08 }); },
-  fall() { tone(150, .7, .22, { to: 48 }); }
+  fall() { tone(150, .7, .22, { to: 48 }); },
+  // Leaving a level: a quick sad "wah-wah", then the voice.
+  quit() {
+    if (!audio || save.muted || !save.sfx) return;
+    tone(330, .22, .14, { type: 'triangle', to: 300 });
+    tone(262, .4, .14, { type: 'triangle', to: 196, delay: .2 });
+    if (!voice) return;
+    const src = audio.createBufferSource(), g = audio.createGain();
+    src.buffer = voice; g.gain.value = Math.min(1, save.sfx * 1.4);
+    src.connect(g).connect(audio.destination);
+    src.start(audio.currentTime + .05);
+  }
 };
+// "Aww, don't stop now!" Fetched once, the first time sound is allowed.
+let voice = null, voiceAsked = false;
+function loadVoice() {
+  if (voiceAsked || !audio) return;
+  voiceAsked = true;
+  fetch('src/sounds/dont-stop-now.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
+    .then(buf => { voice = buf; }, () => { voiceAsked = false; });
+}
 
 /* Background music: a thriller chase, composed live so it never loops. Driving bass,
    heartbeat drums and a racing arpeggio. The speed never changes. Layers build while
@@ -1081,7 +1101,7 @@ function step(dt) {
   } else if (state === 'won') {
     body.ang += (restAng - body.ang) * Math.min(1, dt * 12);
     glow = Math.min(1, glow + dt * 2.6);
-    if (pendingWin && t > .55) { showResult(pendingWin); pendingWin = 0; }
+    if (pendingWin && t > (daily || adGate ? .55 : 1.1)) { showResult(pendingWin); pendingWin = 0; }
   }
 }
 
@@ -1758,6 +1778,7 @@ function play(n) {
 }
 
 function showHome() {
+  if (state !== 'home' && L && !daily) sfx.quit();   // quitting a level
   daily = null; laser = 0; wide = false; ringFade = 0; pendingWin = 0; dust = [];
   for (const id of ['hud', 'hint', 'boosters', 'result', 'failed', 'levels', 'refill', 'shop', 'rewards']) $(id).hidden = true;
   $('home').hidden = false;
@@ -1798,6 +1819,9 @@ function refreshDouble() {
 }
 function showResult(stars) {
   if (daily) return showDailyResult();
+  // Auto next level: straight on, no panel. Only a level that needs an ad to move on
+  // stops here, because the player must choose to watch that ad.
+  if (!adGate) { openNext(levelNo); play(levelNo + 1); return; }
   // save.best holds the best drop as % of the stone's width off centre
   const now = percent(landing()), best = percent(Math.max(0, 1 - save.best[levelNo] / missPct(L.tol)));
   openResult(stars, TITLES[stars], 'Landing ' + now + (parseInt(best) > parseInt(now) + 1 ? ', your best is ' + best : ''));
