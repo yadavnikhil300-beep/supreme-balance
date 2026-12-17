@@ -45,9 +45,21 @@
   .icon svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   /* Title */
-  #home { position: absolute; inset: 0; pointer-events: none; text-align: center; }
-  #home h1 { position: absolute; top: 9%; left: 0; right: 0; font-size: 3.1rem; font-weight: 400; line-height: 1.05; text-wrap: balance; }
-  #home p { position: absolute; top: calc(9% + 7.2rem); left: 0; right: 0; font-size: 1.15rem; color: var(--paper-dim); }
+  /* The home screen floats over the live level; TAP TO START fades it away. */
+  #home { position: absolute; inset: 0; pointer-events: none; text-align: center; transition: opacity .3s ease-out; text-shadow: 0 .08rem .7rem rgba(0, 0, 0, .55); }
+  #home.leaving { opacity: 0; }
+  #home.leaving * { pointer-events: none !important; }
+  #home h1 { position: absolute; top: calc(max(.9rem, env(safe-area-inset-top)) + 4.4rem); left: 0; right: 0; font-size: 2.6rem; font-weight: 400; line-height: 1.05; text-wrap: balance; }
+  #home p { position: absolute; top: calc(max(.9rem, env(safe-area-inset-top)) + 10.2rem); left: 0; right: 0; font-size: 1.1rem; color: var(--paper-dim); }
+  #home #play { min-height: 4rem; font-size: 1.35rem; letter-spacing: .08em; box-shadow: 0 0 0 0 rgba(240, 192, 87, .55); animation: pulse 1.6s ease-in-out infinite; }
+  #home #play small { color: rgba(43, 29, 5, .7); letter-spacing: 0; font-weight: 400; }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(240, 192, 87, .5); }
+    50% { transform: scale(1.035); box-shadow: 0 0 0 .7rem rgba(240, 192, 87, 0); }
+  }
+  #homeMute { position: absolute; top: max(.9rem, env(safe-area-inset-top)); left: 4.8rem; pointer-events: auto; }
+  .appear { animation: appear .3s ease-out both; }
+  @keyframes appear { from { opacity: 0; } }
   #home .actions { position: absolute; bottom: max(2.4rem, env(safe-area-inset-bottom)); left: 2.2rem; right: 2.2rem; display: grid; gap: .8rem; pointer-events: auto; grid-template-columns: 1fr 1fr; }
   #home .actions .btn:not(.primary) { background: rgba(12, 28, 33, .84); }
   #home .actions .btn { padding: 0 .6rem; line-height: 1.15; }
@@ -73,12 +85,33 @@
   #stage:has(.panel:not([hidden]), #failed:not([hidden])) #boosters { opacity: 0; }
   /* Mission failed: a popup in the middle. The dimmed area lets taps through to the header buttons. */
   #failed { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 15, 18, .55); pointer-events: none; }
-  #failed .card { pointer-events: auto; width: calc(100% - 5rem); padding: 1.7rem 1.5rem 1rem; border-radius: 1.6rem; background: #10262d; text-align: center; display: grid; gap: .7rem; animation: pop .35s cubic-bezier(.3, 1.4, .5, 1); }
-  #failed h3 { font-size: 2rem; font-weight: 400; color: #ff9c86; }
+  #failed .card {
+    pointer-events: auto; width: calc(100% - 4.4rem); padding: 1.9rem 1.5rem 1rem; border-radius: 1.8rem; text-align: center; display: grid; gap: .7rem;
+    background: radial-gradient(circle at 50% 0, #1d4a52, #10262d 70%); border: .16rem solid var(--gold);
+    box-shadow: 0 .5rem 0 rgba(0, 0, 0, .3), 0 0 2.5rem rgba(240, 192, 87, .25);
+    animation: bounceIn .6s cubic-bezier(.2, .9, .3, 1) both;
+  }
+  #failed h3 {
+    font: 900 2.35rem/1.05 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; text-wrap: balance;
+    color: #ffd35c; text-shadow: 0 .2rem 0 #c2412f, 0 .38rem 0 rgba(0, 0, 0, .35);
+    transform: rotate(-3deg); animation: wobbleIn .7s .12s cubic-bezier(.3, 1.6, .5, 1) both;
+  }
   #failed p { color: var(--paper-dim); font-size: 1.1rem; line-height: 1.4; white-space: pre-line; margin-bottom: .4rem; text-wrap: balance; }
-  #failed .btn { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+  #failed .btn { display: flex; align-items: center; justify-content: center; gap: .45rem; font-weight: 800; letter-spacing: .05em; }
+  #failed .btn.primary { box-shadow: 0 .25rem 0 #a87a1c; }
+  #failed .btn.primary:active { transform: translateY(.2rem); box-shadow: 0 .05rem 0 #a87a1c; }
+  @keyframes bounceIn {
+    0% { opacity: 0; transform: scale(.3) rotate(-6deg); }
+    55% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+    75% { transform: scale(.96) rotate(-1deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  @keyframes wobbleIn {
+    0% { transform: scale(0) rotate(-14deg); }
+    100% { transform: scale(1) rotate(-3deg); }
+  }
   #failed .btn svg:not(.coin) { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #failed .quiet { border: 0; background: none; color: var(--paper-dim); min-height: 3rem; }
+  #failed .quiet { border: 0; background: none; color: var(--paper-dim); min-height: 3rem; font-weight: 400; letter-spacing: 0; }
   .boost { position: relative; height: 4.1rem; border-radius: 1.1rem; background: rgba(12, 28, 33, .82); font-size: 1rem; display: grid; justify-items: center; align-content: center; gap: .2rem; padding: 0; }
   .boost svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .boost b { position: absolute; top: -.4rem; right: -.2rem; min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem; border-radius: .75rem; background: var(--paper); color: #10252b; font-size: .95rem; line-height: 1.5rem; }
@@ -93,16 +126,22 @@
   .sheet p { color: var(--paper-dim); font-size: 1.05rem; margin-bottom: .4rem; }
   .btn:disabled { opacity: .45; cursor: default; }
   .btn .coin { vertical-align: -.14em; }
-  #settings .sheet { gap: 1.1rem; text-align: left; }
-  #settings h3, #settings .btn { text-align: center; }
-  .set-row { display: grid; gap: .5rem; font-size: 1.1rem; }
-  .set-row > div { display: flex; justify-content: space-between; color: var(--paper); }
-  .set-row output { color: var(--paper-dim); font-variant-numeric: lining-nums tabular-nums; }
+  /* Settings: a full screen of its own */
+  #settings { animation: appear .22s ease-out; }
+  #settings .scroll { gap: 1.1rem; }
+  #settings section { display: grid; gap: 1.2rem; padding: 1.1rem 1rem; border-radius: 1.1rem; background: rgba(244, 234, 214, .06); }
+  #settings h4 { font-size: .95rem; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin: .3rem .2rem -.5rem; }
+  .set-row { display: grid; gap: .5rem; font-size: 1.15rem; }
+  .set-row > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--paper); }
+  .set-row output { color: var(--paper-dim); font-size: 1rem; font-variant-numeric: lining-nums tabular-nums; margin-left: auto; }
+  .set-row.off input[type=range] { opacity: .35; }
   .seg { display: grid !important; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-  .seg button, #buzz { min-height: 3.2rem; border-radius: .9rem; background: rgba(244, 234, 214, .1); font-size: 1.1rem; font-variant-numeric: lining-nums; }
-  .seg button[aria-pressed=true], #buzz[aria-checked=true] { background: var(--gold); color: #2b1d05; font-weight: 700; }
-  #buzz { width: 5rem; }
-  .set-row.line { display: flex; justify-content: space-between; align-items: center; }
+  .seg button { min-height: 3.2rem; border-radius: .9rem; background: rgba(244, 234, 214, .1); font-size: 1.1rem; font-variant-numeric: lining-nums; }
+  .seg button[aria-pressed=true] { background: var(--gold); color: #2b1d05; font-weight: 700; }
+  .switch { position: relative; width: 3.8rem; height: 2.2rem; flex: none; border-radius: 1.1rem; background: rgba(244, 234, 214, .18); transition: background .2s; }
+  .switch::after { content: ''; position: absolute; top: .25rem; left: .25rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--paper); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
+  .switch[aria-checked=true] { background: var(--gold); }
+  .switch[aria-checked=true]::after { transform: translateX(1.6rem); background: #2b1d05; }
   input[type=range] { width: 100%; height: 2.4rem; margin: 0; accent-color: var(--gold); touch-action: pan-x; }
   #testAd { align-items: center; background: #0a1518; }
   #testAd .sheet { background: none; animation: none; }
@@ -200,7 +239,7 @@
   .scroll .empty p { font-size: 1.2rem; margin-bottom: .8rem; }
 
   @media (prefers-reduced-motion: reduce) {
-    .panel, .panel .stars b, .sheet, #failed .card { animation: none; }
+    .panel, .panel .stars b, .sheet, #failed .card, #failed h3, #home #play, #settings, .appear { animation: none; }
   }
 </style>
 </head>
@@ -211,23 +250,24 @@
   <section id="home">
     <h1>SUPREME<br>BALANCE</h1>
     <p>Find the centre. Let go.</p>
-    <button class="icon" id="homeSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+    <button class="icon" id="homeSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M18.88 9.87L21.66 10.34L21.66 13.66L18.88 14.13L18.37 15.36L20 17.66L17.66 20L15.36 18.37L14.13 18.88L13.66 21.66L10.34 21.66L9.87 18.88L8.64 18.37L6.34 20L4 17.66L5.63 15.36L5.12 14.13L2.34 13.66L2.34 10.34L5.12 9.87L5.63 8.64L4 6.34L6.34 4L8.64 5.63L9.87 5.12L10.34 2.34L13.66 2.34L14.13 5.12L15.36 5.63L17.66 4L20 6.34L18.37 8.64z"/><circle cx="12" cy="12" r="3.200"/></svg></button>
+    <button class="icon mute" id="homeMute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
     <span class="coins"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 7h6v6H7z"/></svg><span data-coins></span></span>
     <button class="side-btn" id="openShop"><span class="icon"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3"/></svg></span>Tip shop</button>
     <button class="side-btn" id="openRewards"><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 6.500h18V10H3zM12 6.500V20M12 6.500C9 6.500 7 5.500 7.500 4S11 3 12 6.500C13 3 16 2.500 16.500 4S15 6.500 12 6.500"/></svg></span>Rewards</button>
     <div class="actions">
       <button class="btn primary" id="play"></button>
       <button class="btn" id="daily">Daily drop<small id="dailyNote"></small></button>
-      <button class="btn" id="homeLevels">Choose a level</button>
+      <button class="btn" id="homeLevels">LEVELS</button>
     </div>
   </section>
 
   <section id="hud" hidden>
     <div class="side left">
-    <button class="icon" id="toLevels" aria-label="Choose a level">
+    <button class="icon" id="toLevels" aria-label="Levels">
       <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
     </button>
-    <button class="icon" id="hudSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+    <button class="icon" id="hudSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M18.88 9.87L21.66 10.34L21.66 13.66L18.88 14.13L18.37 15.36L20 17.66L17.66 20L15.36 18.37L14.13 18.88L13.66 21.66L10.34 21.66L9.87 18.88L8.64 18.37L6.34 20L4 17.66L5.63 15.36L5.12 14.13L2.34 13.66L2.34 10.34L5.12 9.87L5.63 8.64L4 6.34L6.34 4L8.64 5.63L9.87 5.12L10.34 2.34L13.66 2.34L14.13 5.12L15.36 5.63L17.66 4L20 6.34L18.37 8.64z"/><circle cx="12" cy="12" r="3.200"/></svg></button>
     </div>
     <div>
       <h2 id="lvl"></h2>
@@ -235,8 +275,8 @@
       <div id="legend"></div>
     </div>
     <div class="side">
-    <button class="icon" id="mute" aria-label="Sound">
-      <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path id="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path id="cross" d="M16 9.500l5 5m0-5l-5 5"/></svg>
+    <button class="icon mute" id="mute" aria-label="Sound">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5m0-5l-5 5"/></svg>
     </button>
     <span class="coins"><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM7 7h6v6H7z"/></svg><span data-coins></span></span>
     </div>
@@ -265,7 +305,7 @@
 
   <section id="failed" role="dialog" aria-labelledby="failTitle" hidden>
     <div class="card">
-      <h3 id="failTitle">Mission failed</h3>
+      <h3 id="failTitle">OOPS! Gravity won.</h3>
       <p id="failInfo" role="status"></p>
       <button class="btn" id="failPay"></button>
       <button class="btn" id="failAd"></button>
@@ -279,7 +319,7 @@
       <button class="icon" id="closeLevels" aria-label="Back">
         <svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg>
       </button>
-      <h2>Levels</h2>
+      <h2>LEVELS</h2>
       <span id="total"></span>
       <button class="icon" id="levelsHome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.500L12 4.500l8 7M6.500 10v9h11v-9"/></svg></button>
     </header>
@@ -317,22 +357,36 @@
     </div>
   </div>
 
-  <div class="scrim" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
-    <div class="sheet">
-      <h3 id="setTitle">Settings</h3>
-      <div class="set-row">
-        <div><span>Game speed</span><output id="speedOut"></output></div>
-        <div class="seg" id="speed" role="group" aria-label="Game speed">
-          <button data-v="0.5">0.5×</button><button data-v="0.75">0.75×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button>
+  <section class="screen" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+    <header>
+      <button class="icon" id="settingsClose" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></svg></button>
+      <h2 id="setTitle">Settings</h2>
+    </header>
+    <div class="scroll">
+      <h4>Sound</h4>
+      <section>
+        <div class="set-row" id="musicRow">
+          <div><span id="musicLabel">Music</span><output id="musicOut"></output><button class="switch" id="musicOn" role="switch" aria-labelledby="musicLabel"></button></div>
+          <input type="range" id="music" min="5" max="100" step="5" aria-label="Music volume">
         </div>
-      </div>
-      <label class="set-row"><div><span>Music</span><output id="musicOut"></output></div><input type="range" id="music" min="0" max="100" step="5"></label>
-      <label class="set-row"><div><span>Sound effects</span><output id="sfxOut"></output></div><input type="range" id="sfx" min="0" max="100" step="5"></label>
-      <div class="set-row line"><span id="buzzLabel">Vibration</span><button id="buzz" role="switch" aria-labelledby="buzzLabel"></button></div>
+        <div class="set-row" id="sfxRow">
+          <div><span id="sfxLabel">Sound effects</span><output id="sfxOut"></output><button class="switch" id="sfxOn" role="switch" aria-labelledby="sfxLabel"></button></div>
+          <input type="range" id="sfx" min="5" max="100" step="5" aria-label="Sound effects volume">
+        </div>
+      </section>
+      <h4>Game</h4>
+      <section>
+        <div class="set-row">
+          <div><span>Game speed</span><output id="speedOut"></output></div>
+          <div class="seg" id="speed" role="group" aria-label="Game speed">
+            <button data-v="0.5">0.5×</button><button data-v="0.75">0.75×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button>
+          </div>
+        </div>
+        <div class="set-row"><div><span id="buzzLabel">Vibration</span><button class="switch" id="buzz" role="switch" aria-labelledby="buzzLabel"></button></div></div>
+      </section>
       <button class="btn" id="privacy" hidden>Privacy choices</button>
-      <button class="btn primary" id="settingsClose">Done</button>
     </div>
-  </div>
+  </section>
 
   <div class="scrim" id="testAd" role="dialog" aria-modal="true" aria-label="Test ad" hidden>
     <div class="sheet">
@@ -583,6 +637,7 @@ const SAVE_KEY = 'zen-balance-v1';
 const save = { unlocked: 1, last: 1, stars: {}, best: {}, muted: false,
                coins: 0, boost: { plumb: 3, wide: 3, skip: 1 }, daily: null,
                speed: 1, music: .5, sfx: 1, buzz: true,
+               musicOn: true, sfxOn: true,     // the Settings toggles; muted is the quick speaker button
                owed: {}, welcome: false,       // owed: levels failed and not yet paid to restart
                tip: 'gold', tips: ['gold'],    // needle design in use, and those bought
                bonus: 0,                       // how many of the coins came from a 2x reward: these never buy coupons
@@ -592,6 +647,8 @@ try {
   if (raw && raw.unlocked >= 1) Object.assign(save, raw, { boost: { ...save.boost, ...raw.boost } });
 } catch (e) { /* private mode or corrupt data: start fresh */ }
 if (!save.welcome) { save.welcome = true; save.coins += 50; }   // one-time gift: enough for five retries
+// Older saves turned a sound off by dragging its volume to 0. That is now a toggle.
+for (const k of ['music', 'sfx']) if (!save[k]) { save[k] = k === 'music' ? .5 : 1; save[k + 'On'] = false; }
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ }
 }
@@ -600,6 +657,10 @@ function persist() {
    3. SOUND  (synthesised, no files)
    ================================================================== */
 let audio = null;
+// Volume actually played: 0 when muted from the HUD or switched off in Settings.
+const musicVol = () => save.muted || !save.musicOn ? 0 : save.music;
+const sfxVol = () => save.muted || !save.sfxOn ? 0 : save.sfx;
+const silent = () => save.muted || (!save.musicOn && !save.sfxOn);
 function wakeAudio() {
   if (!audio) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -610,8 +671,8 @@ function wakeAudio() {
   loadVoice();
 }
 function tone(freq, dur, gain, { type = 'sine', to = freq, delay = 0 } = {}) {
-  if (!audio || save.muted || !save.sfx) return;
-  gain *= save.sfx;
+  if (!audio || !sfxVol()) return;
+  gain *= sfxVol();
   const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
@@ -634,12 +695,12 @@ const sfx = {
   fall() { tone(150, .7, .22, { to: 48 }); },
   // Leaving a level: a quick sad "wah-wah", then the voice.
   quit() {
-    if (!audio || save.muted || !save.sfx) return;
+    if (!audio || !sfxVol()) return;
     tone(330, .22, .14, { type: 'triangle', to: 300 });
     tone(262, .4, .14, { type: 'triangle', to: 196, delay: .2 });
     if (!voice) return;
     const src = audio.createBufferSource(), g = audio.createGain();
-    src.buffer = voice; g.gain.value = Math.min(1, save.sfx * 1.4);
+    src.buffer = voice; g.gain.value = Math.min(1, sfxVol() * 1.4);
     src.connect(g).connect(audio.destination);
     src.start(audio.currentTime + .05);
   }
@@ -701,8 +762,8 @@ function startMusic() {
 // Fades rather than cuts. Silent when muted or during an ad; steps back so the winning bowls ring clear.
 function setMusicLevel() {
   if (!music) return;
-  const off = save.muted || adBusy;
-  music.out.gain.setTargetAtTime(off ? 0 : Math.pow(save.music, .6) * (state === 'won' ? .15 : 1), audio.currentTime, off || state === 'won' ? .12 : .4);
+  const off = !musicVol() || adBusy;
+  music.out.gain.setTargetAtTime(off ? 0 : Math.pow(musicVol(), .6) * (state === 'won' ? .15 : 1), audio.currentTime, off || state === 'won' ? .12 : .4);
 }
 
 function musicNote(freq, at, gain, dur, { type = 'sine', to = freq, via = music.synth, attack = .005 } = {}) {
@@ -726,7 +787,7 @@ function musicHit(at, gain, dur, pitch) {     // hats and snare
 }
 
 function scheduleMusic() {
-  if (save.muted || audio.state === 'suspended') return;
+  if (!musicVol() || audio.state === 'suspended') return;
   const now = audio.currentTime;
   if (music.next < now) music.next = now + .05;                          // was muted for a while
   while (music.next < now + .2) {                                        // short look-ahead, so it reacts at once
@@ -972,8 +1033,8 @@ function resize() {
   document.documentElement.style.fontSize = 16 * scale + 'px';
   const dpr = Math.min(devicePixelRatio || 1, 2.5);
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  if (state === 'aim' || state === 'miss') body.y = HOVER_Y;
-  else if (state === 'home' || state === 'tip' || state === 'wobble' || state === 'won') body.y = TIP_Y;
+  if (state === 'aim' || state === 'miss' || state === 'home') body.y = HOVER_Y;
+  else if (state === 'tip' || state === 'wobble' || state === 'won') body.y = TIP_Y;
 }
 
 /* ==================================================================
@@ -988,6 +1049,10 @@ let state = 'home', L = null, levelNo = 0;
 const body = { ax: 0, ay: 0, x: 0, y: 0, ang: 0, w: 0, vx: 0, vy: 0 };
 let clock = 0, t = 0, glow = 0, appear = 0, ringFade = 0;
 let off = 0, contact = null, restAng = 0, pendingWin = 0;
+// Landing squash: the stone gives a little on impact and springs back over ~0.25 s.
+const SQUASH_TIME = .28;
+let squashT = -1, squashAmp = 0;
+const squashNow = () => squashT < 0 ? 0 : squashAmp * Math.exp(-squashT / .075) * Math.cos(squashT * TAU / .17);
 let marks = [], dust = [], petals = [];
 let daily = null;              // date string while the daily stone is in play, otherwise null
 let laser = 0, wide = false;   // Plumb Line seconds left; Wide Tip armed for this drop
@@ -1020,7 +1085,7 @@ function placeStone() {
   let x = answer + L.startSide * L.startGap;
   if (x < 95 || x > W - 95) x = answer - L.startSide * L.startGap;
   Object.assign(body, { ax: 0, ay: 0, x, y: HOVER_Y, ang: 0, w: 0, vx: 0, vy: 0 });
-  glow = 0; appear = 0; ringFade = 0; dust = []; pendingWin = 0; contact = null; laser = 0; wide = false; windT = windX = 0;
+  glow = 0; appear = 0; ringFade = 0; dust = []; pendingWin = 0; contact = null; laser = 0; wide = false; windT = windX = 0; squashT = -1;
   setState('aim');
   refreshBoosters();
 }
@@ -1044,11 +1109,13 @@ function land() {
   buzz(12);
   Object.assign(body, { ax: contact.x, ay: contact.y, x: PED_X, y: TIP_Y, ang: 0 });
   ringFade = 1;
+  // The faster it came down, the more it squashes (a few percent at most).
+  squashT = calm.matches ? -1 : 0; squashAmp = Math.min(.085, Math.max(.03, body.vy / 11000));
   const dir = off < 0 ? -1 : 1;
   if (Math.abs(off) <= holdNow()) {
     const k = Math.abs(off) / holdNow();
     restAng = off / holdNow() * .035;             // an imprecise stone settles with a slight lean
-    body.w = dir * (.45 + 1.15 * k);
+    body.w = dir * (.3 + .8 * k);                 // a gentler rock, which the damping below eases out
     setState('wobble');
   } else {
     // Angular momentum about the needle is conserved through the impact (softened by the stone's give).
@@ -1060,6 +1127,7 @@ function land() {
 
 function step(dt) {
   t += dt;
+  if (squashT >= 0 && (squashT += dt) > SQUASH_TIME) squashT = -1;
   if (laser > 0) laser -= dt / save.speed;    // always two real seconds
   if (state === 'aim' && L.wind) {
     windT += dt;
@@ -1077,7 +1145,7 @@ function step(dt) {
     }
   } else if (state === 'wobble') {
     // Damped oscillator: theta'' = -k(theta - rest) - c * theta'
-    const f = 13.4, z = .15;
+    const f = 13.4, z = .3;                    // damped enough to come to rest smoothly in ~0.3 s
     body.w += (-f * f * (body.ang - restAng) - 2 * z * f * body.w) * dt;
     body.ang += body.w * dt;
     if (t >= HOLD) win();
@@ -1092,6 +1160,7 @@ function step(dt) {
     if (Math.abs(body.ang) > 1.1) {           // slips off the needle
       Object.assign(body, { ax: L.com.x, ay: L.com.y, x: PED_X + wx, y: TIP_Y + wy,
                             vx: -body.w * wy + Math.sign(wx) * 70, vy: body.w * wx });
+      squashT = -1;
       setState('fall');
     }
   } else if (state === 'fall') {
@@ -1400,7 +1469,7 @@ function drawWind(dt) {
 
 function draw(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const sky = state === 'home' ? 0 : daily ? dateSeed(daily) % SKIES.length : skyIndex(levelNo);
+  const sky = daily ? dateSeed(daily) % SKIES.length : skyIndex(levelNo);
   paintBackground(sky);
   ctx.drawImage(bg, 0, 0);
   if (bgFade > 0) {
@@ -1418,12 +1487,16 @@ function draw(dt) {
     ctx.fillStyle = g; ctx.fillRect(0, cy - 240, W, 480);
   }
   drawNeedle();
-  if (state === 'aim') { body.y = hoverY(); drawGuide(); }
+  if (state === 'aim' || state === 'home') body.y = hoverY();
+  if (state === 'aim') drawGuide();
   if (contact && state !== 'aim' && state !== 'drop') drawRing();
 
   ctx.save();
-  ctx.globalAlpha = state === 'aim' ? appear : 1;
-  ctx.translate(body.x, body.y); ctx.rotate(body.ang); ctx.translate(-body.ax, -body.ay);
+  ctx.globalAlpha = state === 'aim' || state === 'home' ? appear : 1;
+  ctx.translate(body.x, body.y); ctx.rotate(body.ang);
+  const sq = squashNow();                     // pinned at the needle tip, so it squashes down onto it
+  if (sq) ctx.scale(1 + sq * .7, 1 - sq);
+  ctx.translate(-body.ax, -body.ay);
   drawStone(L, body.ang);
   if (state === 'aim') drawMarks();
   if (glow > 0) {
@@ -1747,15 +1820,37 @@ function refreshHud() {
   const kinds = [...new Map((L.parts || []).map(p => [p.kind, p.ratio]))];
   $('legend').innerHTML = kinds.length === 1 && kinds[0][0] === 'gold' ? `<span><i></i>Gold weighs ${kinds[0][1]}× the rest</span>`
     : kinds.map(([k, w]) => `<span><i class="${k}"></i>${k[0].toUpperCase() + k.slice(1)} ${w}×</span>`).join('');
-  $('waves').style.display = save.muted ? 'none' : '';
-  $('cross').style.display = save.muted ? '' : 'none';
-  $('mute').setAttribute('aria-label', save.muted ? 'Turn sound on' : 'Turn sound off');
+  refreshMute();
+}
+// The quick mute buttons on the HUD and the home screen.
+function refreshMute() {
+  const off = silent();
+  document.querySelectorAll('.mute').forEach(b => {
+    b.querySelector('.waves').style.display = off ? 'none' : '';
+    b.querySelector('.cross').style.display = off ? '' : 'none';
+    b.setAttribute('aria-label', off ? 'Turn sound on' : 'Turn sound off');
+  });
+}
+function soundChanged() {
+  persist(); wakeAudio(); setMusicLevel();
+  if (music) scheduleMusic();
+  refreshMute();
+  if (!$('settings').hidden) refreshSettings();
+}
+function toggleMute() {
+  if (silent()) {
+    save.muted = false;
+    if (!save.musicOn && !save.sfxOn) save.musicOn = save.sfxOn = true;   // both were off in Settings: bring them back
+  } else save.muted = true;
+  soundChanged();
 }
 
-function showPlay() {
-  $('home').hidden = $('levels').hidden = $('result').hidden = $('failed').hidden = $('refill').hidden = true;
+function showPlay(fade) {
+  if (!fade) { clearTimeout(homeFade); $('home').classList.remove('leaving'); $('home').hidden = true; }
+  $('levels').hidden = $('result').hidden = $('failed').hidden = $('refill').hidden = true;
   $('hud').hidden = $('hint').hidden = false;
   $('boosters').hidden = !!daily;             // the daily is the same for everyone: no boosters
+  for (const id of ['hud', 'boosters', 'hint']) $(id).classList.toggle('appear', !!fade);
   refreshHud(); refreshCoins();
 }
 
@@ -1763,6 +1858,11 @@ function play(n) {
   daily = null;
   startLevel(n);
   showPlay();
+  levelHint(n);
+  canvas.focus({ preventScroll: true });
+  if (save.owed[n]) { body.y = H * 3; setState('over'); showFailed(); }
+}
+function levelHint(n) {
   setHint(n === 1 ? 'Drag the stone over the needle, then let go.'
         : n === 2 ? 'Wide is not the same as heavy. Look for where most of the stone is.'
         : n === DUAL_FROM ? 'This one has a heart of gold. It pulls the balance towards it.'
@@ -1773,6 +1873,23 @@ function play(n) {
         : n > 1 && (n - 1) % SKY_EVERY === 0 ? 'Welcome to ' + SKIES[skyIndex(n)].name + '.'
         : n > 1 && (n - 1) % OBJECT_EVERY === 0 ? 'New object: ' + L.object.name + '.'
         : '');
+}
+
+/* TAP TO START: the level is already live behind the menu. Fade the menu out and
+   hand over the very same stone, without rebuilding or moving anything. */
+let homeFade = 0;
+function startFromHome() {
+  if (state !== 'home' || $('home').classList.contains('leaving') || screenOpen() || !$('settings').hidden) return;
+  wakeAudio();
+  const n = levelNo;
+  daily = null; marks = []; save.last = n; persist();
+  setState('aim');
+  refreshBoosters();
+  $('home').classList.add('leaving');
+  clearTimeout(homeFade);
+  homeFade = setTimeout(() => { $('home').hidden = true; $('home').classList.remove('leaving'); }, 300);
+  showPlay(true);
+  levelHint(n);
   canvas.focus({ preventScroll: true });
   if (save.owed[n]) { body.y = H * 3; setState('over'); showFailed(); }
 }
@@ -1781,12 +1898,19 @@ function showHome() {
   if (state !== 'home' && L && !daily) sfx.quit();   // quitting a level
   daily = null; laser = 0; wide = false; ringFade = 0; pendingWin = 0; dust = [];
   for (const id of ['hud', 'hint', 'boosters', 'result', 'failed', 'levels', 'refill', 'shop', 'rewards']) $(id).hidden = true;
+  clearTimeout(homeFade); $('home').classList.remove('leaving');
+  for (const id of ['hud', 'boosters', 'hint']) $(id).classList.remove('appear');
   $('home').hidden = false;
-  L = makeLevel(0);                           // not a playable level, so it spoils nothing
-  contact = { x: L.com.x, y: underside(L.pts, L.com.x).y };
-  Object.assign(body, { ax: contact.x, ay: contact.y, x: PED_X, y: TIP_Y, ang: 0 });
-  glow = .55; setState('home');
-  $('play').textContent = save.unlocked > 1 ? 'Continue level ' + save.last : 'Begin';
+  // The level you'd play next is already in place behind the menu, ready to go.
+  levelNo = save.last; marks = [];
+  if (!L || L.level !== levelNo) L = makeLevel(levelNo);
+  placeStone();
+  setState('home');
+  refreshHome();
+  refreshHud();
+}
+function refreshHome() {
+  $('play').innerHTML = 'TAP TO START<small>Level ' + save.last + '</small>';
   const n = streakNow();
   $('dailyNote').textContent = (dailyDone() ? 'Done. ' : '') + (n ? dayCount(n) : 'One try a day');
   refreshCoins();
@@ -1829,15 +1953,25 @@ function showResult(stars) {
 
 /* After a failed drop: restart for coins, or for an ad. Someone with too few coins
    and no ad to watch restarts free, so nobody is ever locked out of the game. */
+const FAIL_LINES = ['OOPS! Gravity won.', 'SO CLOSE!', 'WOBBLE ALERT!', 'Almost nailed it!', 'WHOOPSIE!',
+                    'Gravity says hi.', 'TIP-TASTROPHE!', 'Nope. Try again!', 'Plot twist: it fell.', 'BALANCE? Never heard of it.'];
+let failLine = -1;
 function showFailed(noAd = false) {
+  if ($('failed').hidden) {                   // a new popup gets a new line, never the same one twice running
+    let i = Math.floor(Math.random() * (FAIL_LINES.length - 1));
+    if (i >= failLine) i++;
+    failLine = i;
+    $('failTitle').textContent = FAIL_LINES[i];
+  }
   const why = save.owed[levelNo], rich = save.coins >= RETRY_PRICE, ads = adsAvailable() && !noAd, free = perksFree() || (!rich && !ads);
   setHint('');
   $('failInfo').textContent = noAd ? NO_AD.split('.')[0] + '.' + (free ? ' This retry is free.' : '')
     : why.title + (why.score ? '.\nLanding ' + why.score + ', you need ' + percent(MIN_LANDING) : '') + '.\n' + why.tip;
   $('failAd').hidden = !ads; $('failAd').disabled = false;
-  $('failAd').innerHTML = AD_ICON + 'Retry free';
-  $('failAd').setAttribute('aria-label', 'Watch an ad to retry free');
-  $('failPay').innerHTML = free ? 'Retry free' : 'Retry ' + COIN + ' ' + RETRY_PRICE;
+  $('failAd').innerHTML = AD_ICON + 'TRY AGAIN FREE';
+  $('failAd').setAttribute('aria-label', 'Watch an ad to try again free');
+  $('failPay').innerHTML = free ? 'TRY AGAIN' : 'TRY AGAIN ' + COIN + ' ' + RETRY_PRICE;
+  $('failPay').setAttribute('aria-label', free ? 'Try again' : 'Try again for ' + RETRY_PRICE + ' coins');
   $('failPay').disabled = !rich && !free;
   $('failPay').classList.toggle('primary', rich || free);
   $('failAd').classList.toggle('primary', !rich);
@@ -1939,7 +2073,7 @@ const screens = ['levels', 'shop', 'rewards'];
 const screenOpen = () => screens.some(id => !$(id).hidden);
 const closeScreens = () => screens.forEach(id => { $(id).hidden = true; });
 
-$('play').onclick = () => { wakeAudio(); play(save.last); };
+$('play').onclick = startFromHome;
 $('homeLevels').onclick = $('toLevels').onclick = () => { wakeAudio(); openLevels(); };
 $('closeLevels').onclick = () => { $('levels').hidden = true; };
 $('grid').onclick = e => {
@@ -1967,14 +2101,17 @@ function refreshSettings() {
   $('speedOut').textContent = save.speed < 1 ? 'Calmer' : save.speed > 1 ? 'Quicker' : 'Normal';
   document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === save.speed));
   for (const k of ['music', 'sfx']) {
-    const v = save.muted ? 0 : Math.round(save[k] * 100);
-    $(k).value = v; $(k + 'Out').textContent = v ? v + '%' : 'Off';
+    const on = save[k + 'On'];
+    $(k).value = Math.round(save[k] * 100);
+    $(k + 'On').setAttribute('aria-checked', on);
+    $(k + 'Out').textContent = !on ? 'Off' : save.muted ? 'Muted' : Math.round(save[k] * 100) + '%';
+    $(k + 'Row').classList.toggle('off', !on || save.muted);
   }
-  $('buzz').setAttribute('aria-checked', save.buzz); $('buzz').textContent = save.buzz ? 'On' : 'Off';
+  $('buzz').setAttribute('aria-checked', save.buzz);
 }
 $('homeSettings').onclick = $('hudSettings').onclick = e => {
   wakeAudio(); settingsFrom = e.currentTarget;
-  refreshSettings(); $('settings').hidden = false; $('settingsClose').focus();
+  refreshSettings(); $('settings').hidden = false; $('settings').querySelector('.scroll').scrollTop = 0; $('settingsClose').focus();
 };
 function closeSettings() {
   $('settings').hidden = true;
@@ -1982,18 +2119,23 @@ function closeSettings() {
 }
 $('settingsClose').onclick = closeSettings;
 $('privacy').onclick = () => adMob() && adMob().showPrivacyOptionsForm().catch(() => {});   // shown only where the law asks for it
-$('settings').onclick = e => { if (e.target === $('settings')) closeSettings(); };
 $('speed').onclick = e => {
   const b = e.target.closest('button');
   if (b) { save.speed = +b.dataset.v; persist(); refreshSettings(); }
 };
+// Music and sound effects each have an on/off toggle and a volume. Turning one on,
+// or moving its volume, also lifts the quick mute so the change can be heard.
 for (const k of ['music', 'sfx']) {
+  $(k + 'On').onclick = () => {
+    save[k + 'On'] = !save[k + 'On'];
+    if (save[k + 'On']) save.muted = false;
+    soundChanged();
+    if (k === 'sfx') sfx.touch();
+  };
   $(k).oninput = () => {
-    if (save.muted) { save.muted = false; save[k === 'music' ? 'sfx' : 'music'] = 0; }   // moving one slider only wakes that one
     save[k] = $(k).value / 100;
-    persist(); refreshSettings(); setMusicLevel();
-    if (music) scheduleMusic();
-    if (L && state !== 'home') refreshHud();
+    save[k + 'On'] = true; save.muted = false;
+    soundChanged();
   };
 }
 $('sfx').onchange = () => sfx.touch();        // a sample at the new volume
@@ -2031,13 +2173,15 @@ $('retry').onclick = () => play(levelNo);
 $('next').onclick = $('failNext').onclick = () => {
   if (adGate) adNextLevel(); else { openNext(levelNo); play(levelNo + 1); }
 };
-$('mute').onclick = () => { save.muted = !save.muted; persist(); wakeAudio(); setMusicLevel(); if (music) scheduleMusic(); refreshHud(); canvas.focus({ preventScroll: true }); };
+$('mute').onclick = () => { toggleMute(); canvas.focus({ preventScroll: true }); };
+$('homeMute').onclick = toggleMute;
 
 /* Drag anywhere, release to drop (touch, pen and mouse). */
 let drag = null;
 const clampX = x => Math.max(70, Math.min(W - 70, x));
 canvas.addEventListener('pointerdown', e => {
   wakeAudio();
+  if (state === 'home' && e.button <= 0) { startFromHome(); return; }
   if (state !== 'aim' || drag || e.button > 0) return;
   drag = { id: e.pointerId, px: e.clientX, x: body.x - windX, moved: false };
   canvas.setPointerCapture(e.pointerId);
@@ -2089,7 +2233,6 @@ function frame(now) {
     const paused = !$('settings').hidden;
     clock += dt; if (!paused) acc += dt * save.speed;
     appear = Math.min(1, appear + dt * 4);
-    if (state === 'home' && !calm.matches) body.ang = Math.sin(clock * 1.1) * .022;
     while (acc >= STEP) { step(STEP); acc -= STEP; }
     draw(dt);
   }
@@ -2118,7 +2261,7 @@ addEventListener('keydown', wakeAudio);
 // Go quiet when the app is in the background.
 addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
 // A tab left open overnight should offer the new day's stone.
-addEventListener('visibilitychange', () => { if (!document.hidden && state === 'home' && !screenOpen()) showHome(); });
+addEventListener('visibilitychange', () => { if (!document.hidden && state === 'home') refreshHome(); });
 addEventListener('resize', resize);
 // Adding #250 to the address opens that level directly.
 const jump = () => { const n = parseInt(location.hash.slice(1), 10); if (n >= 1 && n <= 99999) play(n); };
