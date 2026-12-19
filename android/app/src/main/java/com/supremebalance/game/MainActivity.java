@@ -11,4 +11,10 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
+
+    // Back on the home screen quits fully: the app also leaves the recent apps list.
+    @Override
+    public void finish() {
+        finishAndRemoveTask();
+    }
 }

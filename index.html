@@ -668,7 +668,6 @@ function wakeAudio() {
   }
   if (audio && audio.state !== 'running') audio.resume();
   if (audio && !music) startMusic();
-  loadVoice();
 }
 function tone(freq, dur, gain, { type = 'sine', to = freq, delay = 0 } = {}) {
   if (!audio || !sfxVol()) return;
@@ -693,26 +692,13 @@ const sfx = {
   win(stars) { [220, 277.2, 329.6].slice(0, stars).forEach((f, i) => bowl(f, .17, i * .16)); },
   coin() { tone(880, .12, .08); tone(1318, .3, .08, { delay: .08 }); },
   fall() { tone(150, .7, .22, { to: 48 }); },
-  // Leaving a level: a quick sad "wah-wah", then the voice.
+  // Leaving a level: a quick sad "wah-wah".
   quit() {
     if (!audio || !sfxVol()) return;
     tone(330, .22, .14, { type: 'triangle', to: 300 });
     tone(262, .4, .14, { type: 'triangle', to: 196, delay: .2 });
-    if (!voice) return;
-    const src = audio.createBufferSource(), g = audio.createGain();
-    src.buffer = voice; g.gain.value = Math.min(1, sfxVol() * 1.4);
-    src.connect(g).connect(audio.destination);
-    src.start(audio.currentTime + .05);
   }
 };
-// "Aww, don't stop now!" Fetched once, the first time sound is allowed.
-let voice = null, voiceAsked = false;
-function loadVoice() {
-  if (voiceAsked || !audio) return;
-  voiceAsked = true;
-  fetch('src/sounds/dont-stop-now.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
-    .then(buf => { voice = buf; }, () => { voiceAsked = false; });
-}
 
 /* Background music: a thriller chase, composed live so it never loops. Driving bass,
    heartbeat drums and a racing arpeggio. The speed never changes. Layers build while
@@ -1545,6 +1531,7 @@ const adsAvailable = () => AppConfig.ADS_ENABLED && (!!adMob() || (AD_TEST_MODE 
 const perksFree = () => !AppConfig.ADS_ENABLED;
 const adsAreTest = () => adUnit() === TEST_UNITS[Capacitor.getPlatform()];
 let adReady = null, adLoad = null, adBusy = false;
+let adStop = null;                // stops waiting for an ad: the back button, while one is loading
 
 // AD_SDK_HOOK: ask for consent, then start the SDK. Resolves true once ads may be requested;
 // after a failure (such as starting offline) the next ad request tries again.
@@ -1585,6 +1572,7 @@ async function adClosed() {
   let done, handle = null;
   const closed = new Promise(ok => { done = ok; });
   if (sdk.addListener) handle = await sdk.addListener('onRewardedVideoAdDismissed', done); else done();
+  adStop = done;                              // if the close event is ever missed, back still works
   return { wait: () => Promise.race([closed, new Promise(ok => setTimeout(ok, 600000))]), stop: () => handle && handle.remove() };
 }
 
@@ -1596,13 +1584,15 @@ async function showRewardedAd(placement) {
   adBusy = true; setMusicLevel();
   try {
     if (!adMob()) return adsAvailable() ? await showTestAd() : 'unavailable';
-    if (!await adPreload()) return 'unavailable';
+    const ready = await Promise.race([adPreload(), new Promise(ok => { adStop = () => ok('stopped'); })]);
+    if (ready === 'stopped') return 'cancelled';   // the ad keeps loading, ready for next time
+    if (!ready) return 'unavailable';
     adLoad = null;
     const screen = await adClosed();
     try { await adMob().showRewardVideoAd(); await screen.wait(); return 'earned'; }
     catch (e) { return e && e.code === 'REWARDED_AD_CANCELLED' ? 'cancelled' : 'unavailable'; }
     finally { screen.stop(); adPreload(); }
-  } finally { adBusy = false; setMusicLevel(); }
+  } finally { adBusy = false; adStop = null; setMusicLevel(); }
 }
 
 // AD_SDK_HOOK: reward for "Watch ad" in the refill sheet.
@@ -2247,8 +2237,9 @@ AppConfig.onChange(() => {                    // switched on or off from the Adm
   if (!$('result').hidden && offer) refreshDouble();
 });
 // Android back button: close whatever is open, then go home, then leave the app.
+// An ad on screen handles back itself, so while adBusy this only runs when one is still loading.
 if (native() && Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('backButton', () => {
-  if (adBusy) return;
+  if (adBusy) { if (adStop) adStop(); return; }
   if (!$('settings').hidden) closeSettings();
   else if (!$('refill').hidden) closeRefill();
   else if (screenOpen()) closeScreens();
